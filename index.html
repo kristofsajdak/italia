@@ -17,10 +17,20 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css">
 <style>
-/* ---------- Kleuren: hier pas je de hele app aan ---------- */
+/* ---------- Kleuren: hier pas je de hele app aan ----------
+   60-30-10: één kleur leidt, één steunt, het accent blijft zeldzaam.
+   60  rustig papier: lijst, detail, vakken
+   30  terracotta: de kop, harten, links (de kleur van de daken van Firenze)
+   10  zonnegeel: alleen wat gekozen is en de ene knop die telt
+   Daarnaast vier kleuren die iedereen kent, alleen voor toestanden,
+   en altijd samen met tekst of een teken, nooit kleur alleen:
+   rood = gesloten, oranje = let op, groen = open of gevonden, blauw = gewoon info.
+   Elke tekst haalt minstens 4,5:1 contrast, elk teken en elke rand 3:1. */
 :root{
-  --dak:#b93f26; --zon:#f0b23e; --muur:#f8e7c6; --papier:#fff7e6;
-  --arno:#277f82; --cipres:#3c6647; --inkt:#35191b; --zacht:#74504a; --lijn:#e3c795;
+  --papier:#fff7e6; --muur:#f8e7c6; --lijn:#e3c795; --inkt:#35191b; --zacht:#74504a; --greep:#8a6a4c;
+  --dak:#b93f26; --dak-diep:#8f2c17; --op-dak:#ffe9d8;
+  --zon:#f0b23e;
+  --fout:#a3311b; --let:#8a4700; --let-vlak:#fbdfb0; --goed:#2a5f3a; --info:#1f5a85; --info-vlak:#dce8f0;
   --kop:"Josefin Sans","Futura","Century Gothic",sans-serif;
   --tekst:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
@@ -30,7 +40,8 @@ html,body{height:100%;margin:0}
 body{font:1rem/1.5 var(--tekst);color:var(--inkt);background:var(--muur);overflow:hidden}
 button,a{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
-:focus-visible{outline:3px solid var(--arno);outline-offset:2px}
+:focus-visible{outline:3px solid var(--info);outline-offset:2px}
+header :focus-visible{outline-color:var(--papier)}
 
 /* ---------- Indeling: gsm = kaart boven, paneel onder ---------- */
 #app{--h:45%;height:100%;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto var(--h);transition:grid-template-rows .25s}
@@ -38,23 +49,24 @@ button{cursor:pointer;border:0;background:none}
 /* De greep: sleep of tik om de lijst groter of de kaart groter te maken */
 #greep{position:relative;z-index:3;height:24px;border-top:4px solid var(--inkt);background:var(--papier);touch-action:none;cursor:ns-resize}
 #greep::before{content:"";position:absolute;inset:-20px 0 0}
-#greep::after{content:"";position:absolute;left:50%;top:7px;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:#b98f6a}
+#greep::after{content:"";position:absolute;left:50%;top:7px;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:var(--greep)}
 #app.detail .tabs,#app.detail .filters{display:none}
 header{background:var(--dak);color:var(--papier);padding:max(10px,env(safe-area-inset-top)) 0 10px;z-index:2}
 .titel{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px 8px}
 h1{font:700 2rem/1 var(--kop);margin:0;padding-top:6px}
 .titel p{margin:0;font-size:0.875rem}
 .hartjes{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:22px;background:var(--papier);color:var(--inkt);font-weight:600;white-space:nowrap}
-.hartjes[aria-pressed=true]{background:var(--zon)}
+.hartjes[aria-pressed=true]{background:var(--zon);box-shadow:inset 0 0 0 2px var(--inkt)}
 .hartjes svg{width:20px;height:20px;fill:var(--dak)}
 /* Bovenste rij: categorie. Tweede rij: de labels van die categorie. */
 .tabs{display:flex;gap:4px;padding:0 12px}
-.tabs button{flex:1 1 auto;min-height:44px;padding:3px 6px 0;font:700 1.0625rem/1 var(--kop);white-space:nowrap;color:#ffe9d8;border-bottom:4px solid transparent}
+.tabs button{flex:1 1 auto;min-height:44px;padding:3px 6px 0;font:700 1.0625rem/1 var(--kop);white-space:nowrap;color:var(--op-dak);border-bottom:4px solid transparent}
 .tabs button[aria-pressed=true]{color:var(--papier);border-color:var(--zon)}
 .filters{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 4px;scrollbar-width:none}
 .filters::-webkit-scrollbar{display:none}
-.filters button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:2px solid #e58a6d;font-weight:600;font-size:0.9375rem;color:var(--papier)}
+.filters button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:2px solid var(--op-dak);font-weight:600;font-size:0.9375rem;color:var(--papier)}
 .filters button[aria-pressed=true]{background:var(--zon);border-color:var(--zon);color:var(--inkt)}
+.filters button[aria-pressed=true]::before{content:"\2713\a0"} /* een vinkje, want kleur alleen is geen signaal */
 
 #kaartvak{position:relative;overflow:hidden;background:var(--muur)}
 #kaart{position:absolute;inset:0}
@@ -66,15 +78,15 @@ h1{font:700 2rem/1 var(--kop);margin:0;padding-top:6px}
 #paneel{background:var(--papier);overflow-y:auto;overscroll-behavior:contain;z-index:2;padding-bottom:env(safe-area-inset-bottom)}
 
 /* ---------- Lijst ---------- */
-.gedeeld{background:var(--zon);padding:12px 16px}
+.gedeeld{background:var(--muur);padding:12px 16px;border-bottom:2px solid var(--inkt)}
 .gedeeld p{margin:0 0 8px;font-weight:600}
 .knoppen{display:flex;flex-wrap:wrap;gap:8px}
-.knop{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:8px 18px;border-radius:23px;background:var(--dak);color:var(--papier);font-weight:700;text-decoration:none;text-align:center}
-.knop.licht{background:var(--muur);color:var(--inkt)}
+.knop{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:8px 18px;border-radius:23px;border:2px solid var(--inkt);background:var(--zon);color:var(--inkt);font-weight:700;text-decoration:none;text-align:center}
+.knop.licht{background:var(--papier)} /* de gele knop is de hoofdactie, er staat er maar één per scherm */
 .lijst{list-style:none;margin:0;padding:0}
 .lijst li{display:grid;grid-template-columns:minmax(0,1fr) 52px;align-items:center;border-bottom:1px solid var(--lijn)}
 .rij{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center;padding:12px 0 12px 16px;text-align:left;width:100%}
-.rij:hover strong{color:var(--dak)}
+.rij:hover strong{color:var(--dak-diep)}
 .prent{border-radius:12px;display:grid;place-items:center;overflow:hidden}
 .rij .prentvak .prent{display:grid;width:64px;height:64px}
 .prent svg{width:82%;height:82%}
@@ -87,7 +99,7 @@ h1{font:700 2rem/1 var(--kop);margin:0;padding-top:6px}
 
 /* ---------- Detail: eerst prijs en uren, dan pas de rest ---------- */
 .cijfers{display:flex!important;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:5px}
-.cijfers b{padding:1px 9px;border-radius:7px;background:var(--zon);color:var(--inkt);font-size:0.9375rem}
+.cijfers b{padding:1px 9px;border-radius:7px;background:var(--muur);color:var(--inkt);font-size:0.9375rem}
 .cijfers span{color:var(--inkt)!important;font-weight:500}
 .beeld{position:relative;height:196px;margin:0}
 .beeld figcaption{position:absolute;left:12px;bottom:12px;padding:3px 10px;border-radius:12px;background:var(--papier);font-size:0.8125rem;font-weight:600}
@@ -95,12 +107,14 @@ h1{font:700 2rem/1 var(--kop);margin:0;padding-top:6px}
 .beeld img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 /* Deze balk blijft altijd staan, hoe ver je ook scrolt */
 .balkje{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:auto minmax(0,1fr) 48px;align-items:center;gap:6px;height:56px;padding:0 8px 0 6px;background:var(--papier);border-bottom:2px solid var(--inkt)}
-.balkje .terug{display:flex;align-items:center;gap:4px;min-height:48px;padding:0 10px 0 6px;font-weight:700;color:#8f2c17}
+.balkje .terug{display:flex;align-items:center;gap:4px;min-height:48px;padding:0 10px 0 6px;font-weight:700;color:var(--dak-diep)}
 .balkje .terug svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .balkje span{opacity:0;transition:opacity .15s;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 1.0625rem/1.4 var(--kop);padding-top:4px;text-align:center}
 .balkje.toon span{opacity:1}
-.kopje{display:flex;justify-content:space-between;align-items:center;margin:0;padding:11px 16px 7px;background:var(--muur);font:700 1.125rem/1.2 var(--kop)}
-.kopje span{font-family:var(--tekst);font-size:0.9375rem;font-weight:600}
+.kopje{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0;padding:11px 16px 7px;background:var(--muur);font:700 1.125rem/1.2 var(--kop)}
+.kopje span{font-family:var(--tekst);font-size:0.9375rem;font-weight:600;margin-left:auto}
+/* Het bolletje heeft de kleur van de spelden en prentjes van deze categorie */
+.kopje i{flex:none;width:16px;height:16px;margin-top:-3px;border-radius:50%;border:2px solid var(--inkt)}
 .buren{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:22px}
 .buren button{padding:12px 14px;border-radius:12px;background:var(--muur);text-align:left}
 .buren button:last-child{text-align:right}
@@ -115,50 +129,50 @@ h1{font:700 2rem/1 var(--kop);margin:0;padding-top:6px}
 .kern>div{padding:11px 14px 10px}
 .kern div>span{display:block;font-size:0.875rem;line-height:1.3}
 .kern strong{display:block;font:700 1.5rem/1.1 var(--kop);padding-top:6px;white-space:nowrap}
-.kern .prijs{background:var(--zon)}
-.kern .open{background:#d4e9e4}
-.kern .lijn{grid-column:1/-1;background:#d4e9e4;border-top:2px solid var(--inkt);padding:11px 14px 8px}
-.balk{position:relative;height:12px;border-radius:6px;background:var(--papier);overflow:hidden}
-.balk i{position:absolute;top:0;bottom:0;background:var(--arno);border-radius:6px}
+.kern .prijs{background:var(--muur)}
+.kern .lijn{grid-column:1/-1;border-top:2px solid var(--inkt);padding:11px 14px 8px}
+.balk{position:relative;height:12px;border-radius:6px;background:var(--lijn);overflow:hidden}
+.balk i{position:absolute;top:0;bottom:0;background:var(--goed);border-radius:6px}
 /* 8, 12, 14, 18 en 22 uur op hun echte plaats onder het balkje */
 .schaal{position:relative;height:20px;margin-top:4px;font-size:0.8125rem}
 .schaal span{position:absolute;transform:translateX(-50%)}
 .schaal span:nth-child(1){left:0;transform:none}.schaal span:nth-child(2){left:28.57%}.schaal span:nth-child(3){left:42.86%}.schaal span:nth-child(4){left:71.43%}.schaal span:nth-child(5){left:auto;right:0;transform:none}
 .acties{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px}
 .acties .knop{min-height:50px;padding:8px 10px}
-.info .labels{margin:14px 0 0;font-weight:600;color:#2f5a3a}
-.vak{margin:18px 0 0;padding:14px 16px;border-radius:12px;background:#dfe8cc}
-.vak.geel{background:#fbe3ac}
+.info .labels{margin:14px 0 0;font-weight:600;color:var(--zacht)}
+.vak{margin:18px 0 0;padding:14px 16px;border-radius:12px;background:var(--muur)}
+.vak.pasop{background:var(--let-vlak)}
+.vak.pasop h3::before,.status.bijna::before{content:"!";display:inline-grid;place-items:center;width:1.25em;height:1.25em;margin-right:6px;border-radius:50%;background:var(--let);color:var(--papier);font:700 .8em/1 var(--tekst);vertical-align:.1em}
 .vak h3{margin:0 0 4px}.vak p{margin:0}
 .menu{list-style:none;margin:0;padding:0}
 .menu li{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:9px 0;border-bottom:1px solid var(--lijn)}
 .menu li:last-child{border-bottom:0}
 .menu strong,.menu span{display:block}.menu span{color:var(--zacht);font-size:0.9375rem;line-height:1.35}
 .menu b{flex:none;font:700 1.1875rem/1 var(--kop)}
-.info .adres{margin-top:20px;font-weight:600}.adres a,.tekstknop{display:inline-flex;align-items:center;min-height:44px;padding:0;color:#8f2c17;font-weight:600;text-decoration:underline}
-.info summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer;color:#8f2c17}
+.info .adres{margin-top:20px;font-weight:600}.adres a,.tekstknop{display:inline-flex;align-items:center;min-height:44px;padding:0;color:var(--dak-diep);font-weight:600;text-decoration:underline}
+.info summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer;color:var(--dak-diep)}
 .info summary::before{content:"+";width:20px;font-weight:700}.info details[open] summary::before{content:"-"}
-.bronnen{margin:0;padding-left:20px}.bronnen a{color:#8f2c17;overflow-wrap:anywhere}
+.bronnen{margin:0;padding-left:20px}.bronnen a{color:var(--dak-diep);overflow-wrap:anywhere}
 .krediet{font-size:0.8125rem;color:var(--zacht)}
 
-.status{font-weight:700!important}.status.ja{color:#1d6467!important}.status.nee{color:#a3311b!important}
-.balk em{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:var(--dak)}
+.status{font-weight:700!important}.status.ja{color:var(--goed)!important}.status.bijna{color:var(--let)!important}.status.nee{color:var(--fout)!important}
+.balk em{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:var(--inkt);box-shadow:0 0 0 1px var(--papier)}
 /* Gevonden: de stempel op een verborgen verhaal */
-.stempel{position:absolute;right:18px;top:20px;width:92px;height:92px;display:grid;place-items:center;border:4px double var(--dak);border-radius:50%;background:var(--papier);color:var(--dak);font:700 0.9375rem/1 var(--kop);padding-top:4px;transform:rotate(-14deg)}
+.stempel{position:absolute;right:18px;top:20px;width:92px;height:92px;display:grid;place-items:center;border:4px double var(--goed);border-radius:50%;background:var(--papier);color:var(--goed);font:700 0.9375rem/1 var(--kop);padding-top:4px;transform:rotate(-14deg)}
 .stempel.nieuw{animation:stempel .35s cubic-bezier(.3,1.5,.6,1)}
 @keyframes stempel{from{transform:rotate(8deg) scale(2);opacity:0}}
 .prentvak{position:relative}
-.vink{position:absolute;right:-5px;bottom:-5px;width:24px;height:24px;border-radius:50%;background:var(--cipres);border:2px solid var(--papier)}
+.vink{position:absolute;right:-5px;bottom:-5px;width:24px;height:24px;border-radius:50%;background:var(--goed);border:2px solid var(--papier)}
 .vink::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
-.knop.vondst{width:100%;margin-top:12px;background:var(--papier);color:var(--inkt)}
-.tipje{margin:0;padding:10px 16px;background:#d4e9e4;font-size:0.9375rem}
+.knop.vondst{width:100%;margin-top:12px;background:var(--papier)}
+.tipje{margin:0;padding:10px 16px;background:var(--info-vlak);color:var(--info);font-weight:600;font-size:0.9375rem}
 
 /* ---------- Spelden op de kaart ---------- */
 .speld{width:54px;padding:0;z-index:1} /* geen position hier: de kaart plaatst de speld zelf */
 .speld .prent{width:54px;height:54px;border:3px solid var(--inkt);border-radius:50%;background:var(--kl);transition:transform .15s}
 .speld::after{content:"";display:block;width:4px;height:12px;background:var(--inkt);margin:0 auto;border-radius:0 0 3px 3px}
 .speld:hover,.speld.actief{z-index:5}
-.speld.actief .prent{transform:scale(1.22);transform-origin:50% 100%;border-color:var(--dak)}
+.speld.actief .prent{transform:scale(1.22);transform-origin:50% 100%;box-shadow:0 0 0 3px var(--zon),0 0 0 5px var(--inkt)}
 .speld b{position:absolute;top:100%;left:50%;transform:translate(-50%,-2px);font:700 0.875rem/1.1 var(--kop);white-space:nowrap;color:var(--inkt);text-shadow:0 0 3px var(--papier),0 0 3px var(--papier),0 0 4px var(--papier),0 0 5px var(--papier);display:none}
 .speld.actief b,.speld:hover b{display:block}
 .ik{width:22px;height:22px;border-radius:50%;background:#1769d2;border:4px solid #fff;box-shadow:0 0 0 2px #1769d2}
@@ -215,7 +229,7 @@ h1{font:700 2rem/1 var(--kop);margin:0;padding-top:6px}
 const plekken = [
   // --- Verborgen verhalen: klein en bijzonder, maar makkelijk te vinden ---
   { id:'lastpak', naam:'De lastpak van Michelangelo', soort:'zien', kort:'Een gezicht, stiekem in de muur gekrast',
-    lat:43.76925, lon:11.25583, prent:'gezicht', kleur:'#f3c766', labels:['gratis','altijd','legende'], prijs:'Gratis', per:'op straat', za:[0,24],
+    lat:43.76925, lon:11.25583, prent:'gezicht', labels:['gratis','altijd','legende'], prijs:'Gratis', per:'op straat', za:[0,24],
     vind:'Sta voor de hoofdingang van Palazzo Vecchio. Ga naar de rechterhoek van de gevel, achter het grote beeld van Hercules, en zoek laag op de muur.',
     waarom:'In de muur van Palazzo Vecchio staat een mannengezicht gekrast. Volgens de legende werd Michelangelo hier telkens aangeklampt door dezelfde zeurpiet. Uit verveling kraste hij diens profiel in de steen, met zijn handen achter zijn rug. In het Italiaans heet het L\'Importuno, de lastpak.',
     echt:'Niemand weet zeker wie het maakte. In 2020 vond een kunsthistoricus wel aanwijzingen dat het echt van Michelangelo kan zijn, van rond 1504.',
@@ -226,7 +240,7 @@ const plekken = [
     bronnen:[['The History of Art','https://www.thehistoryofart.org/it/michelangelo/limportuno-di-michelangelo/'],['Smithsonian: het onderzoek','https://www.smithsonianmag.com/smart-news/new-research-says-michelangelo-may-have-made-carving-palazzo-vecchio-180976310/']] },
 
   { id:'rozen', naam:'Giardino delle Rose', soort:'zien', kort:'Rustige tuin met uitzicht en Belgische beelden',
-    lat:43.76299, lon:11.26282, prent:'rozen', kleur:'#a9c08a', labels:['gratis','uitzicht','waar'], prijs:'Gratis', per:'geen ticket nodig', za:[9,17],
+    lat:43.76299, lon:11.26282, prent:'rozen', labels:['gratis','uitzicht','waar'], prijs:'Gratis', per:'geen ticket nodig', za:[9,17],
     vind:'De ingang is in Viale Giuseppe Poggi 2, net onder Piazzale Michelangelo. De meeste toeristen lopen er voorbij.',
     waarom:'Een tuin in terrassen met zicht over heel Firenze, veel rustiger dan het bekende uitkijkpunt erboven. Tussen de rozen staan beelden van een Belg: Jean-Michel Folon. Zijn weduwe schonk ze aan de stad. Een ervan is een grote bronzen lijst waar je Firenze door ziet als een schilderij. Perfect voor een groepsfoto.',
     echt:'Helemaal echt. Sinds 2011 staan er tien bronzen beelden en twee gipsen. Eind maart bloeien de rozen meestal nog niet, maar het uitzicht is er altijd.',
@@ -237,7 +251,7 @@ const plekken = [
     bronnen:[['Italia.it, officiële toeristische site','https://www.italia.it/it/toscana/firenze/giardino-delle-rose'],['Visit Tuscany','https://www.visittuscany.com/it/attrazioni/il-giardino-delle-rose-di-firenze/']] },
 
   { id:'apotheek', naam:'De apotheek van de monniken', soort:'zien', kort:'Een van de oudste apotheken ter wereld',
-    lat:43.77415, lon:11.24775, prent:'apotheek', kleur:'#8cc5c0', labels:['gratis','binnen','waar'], prijs:'Gratis', per:'kopen hoeft niet', za:[9.5,20],
+    lat:43.77415, lon:11.24775, prent:'apotheek', labels:['gratis','binnen','waar'], prijs:'Gratis', per:'kopen hoeft niet', za:[9.5,20],
     vind:'Via della Scala 16, vlak bij het station. Het lijkt een gewone deur, maar loop gerust door naar binnen.',
     waarom:'In 1221 begonnen monniken hier kruiden te kweken om zalfjes en medicijnen te maken voor hun zieken. Vandaag is het een parfumwinkel die eruitziet als een paleis. Je ruikt het al aan de deur.',
     echt:'Echt. De monniken begonnen in 1221, en sinds 1612 mag iedereen er binnen.',
@@ -249,7 +263,7 @@ const plekken = [
     bronnen:[['Italia.it, officiële toeristische site','https://www.italia.it/it/toscana/firenze/officina-profumo-farmaceutica-di-santa-maria-novella'],['Officiële site van de winkel','https://storelocator-eu.smnovella.com/it/italia/toscana/citta-metropolitana-di-firenze/firenze/officina-profumo-farmaceutica-di-santa-maria-novella-florence-via-della-scala-7']] },
 
   { id:'bol', naam:'Waar de gouden bol neerkwam', soort:'zien', kort:'Een witte cirkel waar iedereen over loopt',
-    lat:43.7727, lon:11.2577, schuif:[-8,0], prent:'bol', kleur:'#e8785a', labels:['gratis','altijd','waar'], prijs:'Gratis', per:'op straat', za:[0,24],
+    lat:43.7727, lon:11.2577, schuif:[-8,0], prent:'bol', labels:['gratis','altijd','waar'], prijs:'Gratis', per:'op straat', za:[0,24],
     vind:'Loop rond de Duomo naar het plein achter de koepel, richting Via dell\'Oriuolo. Kijk naar de grond: je zoekt een ronde schijf van wit marmer.',
     waarom:'In een stormnacht in januari 1601 sloeg de bliksem in op de vergulde bol bovenop de Duomo, meer dan 100 meter hoog. Het gevaarte van bijna 2000 kilo rolde van de koepel en sloeg te pletter op het plein. De schijf toont waar.',
     echt:'Echt gebeurd. De bol werd gemaakt in het atelier van Verrocchio, en zijn leerling Leonardo da Vinci hielp om hem omhoog te krijgen. Nu staat er een bliksemafleider op.',
@@ -260,7 +274,7 @@ const plekken = [
     bronnen:[['La Nazione, krant van Firenze','https://www.lanazione.it/firenze/cupola-duomo-firenze-e31bad31'],['The Florentine','https://www.theflorentine.net/?p=7549']] },
 
   { id:'raam', naam:'Het raam dat nooit dichtgaat', soort:'zien', kort:'Ze wacht al eeuwen op haar man',
-    lat:43.7757, lon:11.2602, prent:'raam', kleur:'#f09a5b', labels:['gratis','altijd','legende'], prijs:'Gratis', per:'op straat', za:[0,24],
+    lat:43.7757, lon:11.2602, prent:'raam', labels:['gratis','altijd','legende'], prijs:'Gratis', per:'op straat', za:[0,24],
     vind:'Ga op Piazza Santissima Annunziata staan en zoek het rode bakstenen paleis. Het is het laatste raam rechts op de eerste verdieping.',
     waarom:'Een jonge bruid zwaaide uit dit raam haar man uit, die naar de oorlog vertrok. Ze bleef er haar hele leven zitten wachten. Hij kwam nooit terug. Telkens als iemand het raam later wilde sluiten, brak er een storm los in het paleis. Dus blijft het op een kier.',
     echt:'Een legende. Er bestaat nog een versie: de vrouw was de geheime liefde van Ferdinando de\' Medici, het ruiterstandbeeld op het plein dat naar haar raam kijkt.',
@@ -272,7 +286,7 @@ const plekken = [
 
   // --- Eten en drinken ---
   { id:'nerbone', naam:'Da Nerbone', soort:'eten', kort:'Warme broodjes in de markthal sinds 1872',
-    lat:43.77628, lon:11.25329, prent:'broodje', kleur:'#f0b23e', labels:['goedkoop','traditioneel','snel'], prijs:'€5-6', per:'voor een broodje', za:[8.5,15],
+    lat:43.77628, lon:11.25329, prent:'broodje', labels:['goedkoop','traditioneel','snel'], prijs:'€5-6', per:'voor een broodje', za:[8.5,15],
     waarom:'Streetfood zoals het hier altijd geweest is: vlees uit de bouillon, in een broodje, aan de toog. Gambero Rosso, de bekendste Italiaanse eetgids, zet het bij de beste adressen.',
     gerechten:[['Panino con bollito','broodje gekookt rundvlees, de veilige keuze','€6'],['Panino col lampredotto','broodje koeienmaag, hét streetfood van Firenze','€5'],['Ribollita','dikke soep van brood, bonen en kool','€6,50']],
     let:'Kom voor 12.30 uur, anders sta je lang aan te schuiven. Het broodje kan op zijn voor sluitingstijd.',
@@ -283,7 +297,7 @@ const plekken = [
     bronnen:[['Gambero Rosso: beste lampredotto','https://www.gamberorosso.it/notizie/classifiche/lampredotto-firenze-dove-mangiare-migliori-panini/'],['Do Eat Better: gids voor de markthal','https://doeatbetterexperience.com/it/blog/guida-mercato-centrale-firenze/'],['Florence Tourism: prijzen 2026','https://www.florencetourism.org/mercato-centrale-florence/']] },
 
   { id:'rocco', naam:'Trattoria da Rocco', soort:'eten', kort:'Goedkoop Toscaans middageten tussen de marktkramers',
-    lat:43.77054, lon:11.26691, prent:'pot', kleur:'#e8785a', labels:['goedkoop','traditioneel','zitten'], prijs:'€5-12', per:'per gerecht', za:[12,14],
+    lat:43.77054, lon:11.26691, prent:'pot', labels:['goedkoop','traditioneel','zitten'], prijs:'€5-12', per:'per gerecht', za:[12,14],
     waarom:'Binnen in de markt van Sant\'Ambrogio, de buurtmarkt waar Firenze zelf boodschappen doet. Sinds 1986 krijgen de marktkramers hier hun middageten. Je schuift aan op houten banken, zonder poespas.',
     gerechten:[['Ribollita','dikke soep van brood, bonen en kool'],['Polpette','gehaktballetjes'],['Pera cotta','gestoofde peer, het bekendste dessert van het huis']],
     let:'Wees er stipt om 12.00. Er zijn maar een dertigtal plaatsen, dus ga met hoogstens vier.',
@@ -294,7 +308,7 @@ const plekken = [
     bronnen:[['Do Eat Better: gids voor Sant\'Ambrogio','https://doeatbetterexperience.com/it/blog/mercato-sant-ambrogio-firenze-guida/'],['Telepass Moveo: de wijk Sant\'Ambrogio','https://moveo.telepass.com/quartiere-sant-ambrogio-firenze/']] },
 
   { id:'girone', naam:'I\' Girone De\' Ghiotti', soort:'eten', kort:'Enorme belegde schiacciata, hartje centrum',
-    lat:43.77053, lon:11.25569, prent:'schiacciata', kleur:'#a9c08a', labels:['goedkoop','veel','snel','veg'], prijs:'€7-10', per:'voor een schiacciata', za:[11.5,21],
+    lat:43.77053, lon:11.25569, prent:'schiacciata', labels:['goedkoop','veel','snel','veg'], prijs:'€7-10', per:'voor een schiacciata', za:[11.5,21],
     waarom:'Schiacciata is het platte, krokante brood van Firenze. Hier wordt het royaal gevuld met Toscaanse vleeswaren, kazen en crèmes. De naam betekent "de kring van de veelvraten", naar de hel van Dante.',
     gerechten:[['Golosa','porchetta, gorgonzola, truffelcrème en rucola'],['La Bianca','venkelsalami, geitenkaas, artisjokcrème en zongedroogde tomaat'],['Vegetarisch','onder meer met gegrilde groenten en artisjokcrème']],
     let:'Op het middaguur staat er een lange rij. Kom om 11.30 of na 14.00.',
@@ -305,7 +319,7 @@ const plekken = [
     bronnen:[['Italy Segreta: 11 beste panini','https://italysegreta.com/it/11-best-panino-shops-in-florence/'],['In Your Pocket Florence','https://inyourpocket.com/florence/i-girone-de-ghiottii-girone-de-ghiotti_167041v']] },
 
   { id:'gelato', naam:'Gelateria della Passera', soort:'drinken', kort:'Piepklein ijssalon met eigenzinnige smaken',
-    lat:43.76717, lon:11.25064, prent:'gelato', kleur:'#f2a7a0', labels:['ijs','goedkoop'], prijs:'€3,50', per:'voor een klein potje', za:[11,22],
+    lat:43.76717, lon:11.25064, prent:'gelato', labels:['ijs','goedkoop'], prijs:'€3,50', per:'voor een klein potje', za:[11,22],
     waarom:'IJs met ingrediënten van boeren en melkerijen uit de buurt. Drie Italiaanse bronnen raden het onafhankelijk van elkaar aan: Gambero Rosso, Dissapore en Scatti di Gusto.',
     gerechten:[['Caffè','koffie-ijs, volgens Scatti di Gusto de smaak die je niet mag missen'],['Sorbetto','sorbet van seizoensfruit']],
     let:'De zaak is heel klein. Eet je ijsje op het pleintje.',
@@ -316,7 +330,7 @@ const plekken = [
     bronnen:[['Dissapore: beste gelaterie','https://www.dissapore.com/locali/le-migliori-gelaterie-artigianali-di-firenze/'],['Scatti di Gusto: gelaterie','https://www.scattidigusto.it/firenze-migliori-gelaterie-vicino-a-me-storiche-nuove'],['Gambero Rosso','https://www.gamberorosso.it/locali/gelateria-della-passera/']] },
 
   { id:'oblate', naam:'Caffetteria delle Oblate', soort:'drinken', kort:'Terras met de Duomokoepel vlak voor je',
-    lat:43.77265, lon:11.25944, schuif:[8,0], prent:'terras', kleur:'#8cc5c0', labels:['koffie','terras','uitzicht','goedkoop','groep'], prijs:'€1,30-2', per:'voor een espresso', za:[10,22.5],
+    lat:43.77265, lon:11.25944, schuif:[8,0], prent:'terras', labels:['koffie','terras','uitzicht','goedkoop','groep'], prijs:'€1,30-2', per:'voor een espresso', za:[10,22.5],
     waarom:'Op het dakterras van een stadsbibliotheek in een oud klooster kijk je recht op de koepel. Er komen veel studenten, en je betaalt er geen toeristenprijs voor het uitzicht.',
     gerechten:[['Caffè','espresso. Dat krijg je als je gewoon "koffie" bestelt','€1,30-2'],['Lunch','eenvoudige dagschotels, je kiest aan de toog']],
     let:'Ga binnen via Via dell\'Oriuolo en neem de trap of lift naar boven. Stil zijn onderweg: mensen studeren er.',
@@ -327,11 +341,13 @@ const plekken = [
     bronnen:[['Visit Tuscany: terrassen met uitzicht','https://www.visittuscany.com/it/idee/terrazze-con-vista-a-firenze/'],['Le Strade','https://le-strade.com/caffetteria-delle-oblate-firenze/']] },
 ];
 
-// De categorieën, elk met hun eigen labels. Een label zonder plekken wordt vanzelf niet getoond als filter.
+// De categorieën, elk met een eigen kleur (voor speld, prentje en bolletje) en eigen labels.
+// Zo zegt de kleur iets: je ziet op de kaart meteen wat een verhaal is en waar je kunt eten. De tekening zegt hetzelfde nog eens.
+// Een label zonder plekken wordt vanzelf niet getoond als filter.
 const soorten = {
-  zien:{ tab:'Verhalen', titel:'Verborgen verhalen', labels:{ gratis:'Gratis', altijd:'Dag en nacht', uitzicht:'Mooi uitzicht', legende:'Legende', waar:'Waargebeurd', binnen:'Binnen, ook bij regen' } },
-  eten:{ tab:'Eten', titel:'Eten', labels:{ goedkoop:'Goedkoop', traditioneel:'Traditioneel', veel:'Grote porties', snel:'Snel', veg:'Vegetarisch', zitten:'Aan tafel', groep:'Goed voor groepen' } },
-  drinken:{ tab:'IJs en koffie', titel:'IJs, koffie en terras', labels:{ ijs:'Gelato', koffie:'Koffie', terras:'Terras', uitzicht:'Mooi uitzicht', goedkoop:'Goedkoop', groep:'Goed voor groepen' } },
+  zien:{ kleur:'#8cc5c0', tab:'Verhalen', titel:'Verborgen verhalen', labels:{ gratis:'Gratis', altijd:'Dag en nacht', uitzicht:'Mooi uitzicht', legende:'Legende', waar:'Waargebeurd', binnen:'Binnen, ook bij regen' } },
+  eten:{ kleur:'#a9c08a', tab:'Eten', titel:'Eten', labels:{ goedkoop:'Goedkoop', traditioneel:'Traditioneel', veel:'Grote porties', snel:'Snel', veg:'Vegetarisch', zitten:'Aan tafel', groep:'Goed voor groepen' } },
+  drinken:{ kleur:'#f2a7a0', tab:'IJs en koffie', titel:'IJs, koffie en terras', labels:{ ijs:'Gelato', koffie:'Koffie', terras:'Terras', uitzicht:'Mooi uitzicht', goedkoop:'Goedkoop', groep:'Goed voor groepen' } },
 };
 
 /* =====================================================================
@@ -350,7 +366,7 @@ const tekening = {
   gelato:`<path fill="#d98b3a" d="M30 52h40L50 95z"/><path fill="#b96d24" d="M54 52h16L50 95z"/><path stroke="#8f5518" stroke-width="2" d="M36 53l20 28M47 53l12 18M64 53L45 82M53 53L40 72"/><circle cx="37" cy="41" r="16" fill="${P}"/><circle cx="63" cy="41" r="16" fill="#8fb56b"/><circle cx="50" cy="24" r="17" fill="${D}"/><path fill="#8f2c17" d="M58 9a17 17 0 01-4 32c7-9 9-21 4-32z"/><path fill="${P}" d="M39 20c2-6 6-8 10-8-4 3-6 6-7 10z"/><path fill="#d98b3a" d="M26 50h48v6H26z"/>`,
   terras:`<path fill="${D}" d="M10 34C18 14 34 8 50 8s32 6 40 26z"/><path fill="${P}" d="M26 34c2-14 10-22 24-26 14 4 22 12 24 26H60c0-12-4-20-10-26-6 6-10 14-10 26z"/><path stroke="${K}" stroke-width="4" d="M50 34v52"/><path fill="${K}" d="M16 60h68v6H16zM36 86h28v5H36z"/><path fill="${P}" d="M22 45h18v8c0 5-3 7-7 7h-4c-4 0-7-2-7-7z"/><path fill="none" stroke="${P}" stroke-width="3" d="M40 48c7-1 7 8-1 8"/><path fill="${Z}" d="M62 44h13l-2 16H64z"/><path stroke="${G}" stroke-width="3" d="M70 48l5-12"/>`,
 };
-const prent = p => `<span class="prent" style="--kl:${p.kleur};background:${p.kleur}"><svg viewBox="0 0 100 100" aria-hidden="true">${tekening[p.prent]}</svg></span>`;
+const prent = p => `<span class="prent" style="--kl:${soorten[p.soort].kleur};background:${soorten[p.soort].kleur}"><svg viewBox="0 0 100 100" aria-hidden="true">${tekening[p.prent]}</svg></span>`;
 const hartje = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21S3 15 3 8.600C3 5.500 5.400 3.500 7.800 3.500c1.800 0 3.300 1 4.200 2.500.9-1.500 2.400-2.500 4.200-2.500 2.400 0 4.800 2 4.800 5.100C21 15 12 21 12 21z"/></svg>';
 
 /* =====================================================================
@@ -434,7 +450,7 @@ function status(p){
   const u = nuUur(); if (u === null || uren(p) === 'Altijd') return null;
   if (u < p.za[0]) return ['nee', 'Opent om ' + uur(p.za[0])];
   if (u >= p.za[1]) return ['nee', 'Nu gesloten'];
-  return p.za[1] - u <= .75 ? ['nee', 'Sluit om ' + uur(p.za[1])] : ['ja', 'Nu open'];
+  return p.za[1] - u <= .75 ? ['bijna', 'Sluit om ' + uur(p.za[1])] : ['ja', 'Nu open'];
 }
 // Balkje van 8 tot 22 uur: zo zie je in een oogopslag wanneer je er terechtkunt.
 function balk(p){
@@ -450,7 +466,7 @@ function tekenLijst(){
   return (gedeeld.length ? `<div class="gedeeld"><p>Iemand deelde ${gedeeld.length} ${gedeeld.length===1?'plek':'plekken'} met jou.</p><div class="knoppen"><button class="knop" data-doe="bewaarGedeeld">Bewaar bij mijn favorieten</button><button class="knop licht" data-doe="toonAlles">Toon alles</button></div></div>` : '')
   + (alleenFavs ? `<div class="gedeeld"><p>Mijn favorieten</p><div class="knoppen">${favs.length ? '<button class="knop" data-doe="deelFavs">Deel via WhatsApp</button>' : ''}<button class="knop licht" data-doe="toonAlles">Toon alle plekken</button></div></div>` : '')
   + (inStad() && lijst.length ? '<p class="tipje">Het dichtste bij jou staat eerst.</p>' : '')
-  + (lijst.length ? groepen.map(([titel,ps,id]) => `<section><h2 class="kopje">${titel}<span>${id === 'zien' && gevonden.length ? `${ps.filter(p => gevonden.includes(p.id)).length} van ${ps.length} gevonden` : ''}</span></h2><ul class="lijst">${ps.map(rij).join('')}</ul></section>`).join('')
+  + (lijst.length ? groepen.map(([titel,ps,id]) => `<section><h2 class="kopje"><i style="background:${soorten[id].kleur}"></i>${titel}<span>${id === 'zien' && gevonden.length ? `${ps.filter(p => gevonden.includes(p.id)).length} van ${ps.length} gevonden` : ''}</span></h2><ul class="lijst">${ps.map(rij).join('')}</ul></section>`).join('')
     : `<p class="leeg">${alleenFavs && !favs.length ? 'Nog niets bewaard. Tik op een hartje om een plek te bewaren.' : 'Geen enkele plek heeft al deze labels samen.'}</p>${actief.size ? '<div class="leeg" style="padding-top:0"><button class="knop" data-doe="wisLabels">Wis de labels</button></div>' : ''}`);
 }
 function tekenDetail(p){
@@ -468,9 +484,9 @@ function tekenDetail(p){
     </div>
     <div class="acties">${link(mapsRoute(p), ikBen ? `Route, ${afstand(p).replace(' stappen','')}` : 'Route')}${link(p.kijk[1],p.kijk[0],'licht')}</div>
     <p class="labels">${p.labels.filter(l => l !== 'gratis' && l !== 'altijd').map(l => soorten[p.soort].labels[l]).join(' · ')}</p>
-    ${p.vind ? `<div class="vak geel"><h3>Zo vind je het</h3><p>${p.vind}</p><button class="knop vondst" data-vondst="${p.id}">${gevonden.includes(p.id) ? 'Toch nog niet gevonden' : 'Gevonden!'}</button></div>` : ''}
+    ${p.vind ? `<div class="vak"><h3>Zo vind je het</h3><p>${p.vind}</p><button class="knop vondst" data-vondst="${p.id}">${gevonden.includes(p.id) ? 'Toch nog niet gevonden' : 'Gevonden!'}</button></div>` : ''}
     ${p.gerechten ? `<h3>Wat neem je?</h3><ul class="menu">${p.gerechten.map(([a,b,c]) => `<li><div><strong>${a}</strong><span>${b}</span></div>${c ? `<b>${c}</b>` : ''}</li>`).join('')}</ul>` : ''}
-    ${p.let && !p.vind ? `<div class="vak geel"><h3>Slim om te weten</h3><p>${p.let}</p></div>` : ''}
+    ${p.let && !p.vind ? `<div class="vak pasop"><h3>Slim om te weten</h3><p>${p.let}</p></div>` : ''}
     <h3>${p.echt ? 'Het verhaal' : 'Waarom hier?'}</h3><p>${p.waarom}</p>
     ${p.echt ? `<div class="vak"><h3>Echt of legende?</h3><p>${p.echt}</p></div>` : ''}
     ${p.let && p.vind ? `<h3>Slim om te weten</h3><p>${p.let}</p>` : ''}
@@ -583,7 +599,8 @@ $('toonFavs').onclick = () => {
 addEventListener('keydown', e => { if (e.key === 'Escape' && gekozen) terug(); });
 
 /* =====================================================================
-   5. DE KAART: echte OpenStreetMap-data in onze eigen posterkleuren
+   5. DE KAART: echte OpenStreetMap-data in onze eigen posterkleuren.
+   De huizen zijn bewust bleek: zo trekken de spelden de aandacht, niet de kaart.
    ===================================================================== */
 const breed = (a,b,c) => ['interpolate',['exponential',1.5],['zoom'],12,a,15,b,18,c];
 const weg = (id,klassen,kleur,br,extra={}) => ({ id, type:'line', source:'osm', 'source-layer':'transportation',
@@ -602,10 +619,10 @@ const stijl = {
     weg('groot-rand',GROOT,'#d9a860',breed(2.5,10,36)),
     weg('paadjes',['path'],'#d9b57c',breed(.3,1.3,5),{'line-dasharray':[2,1.5]}),
     weg('klein',KLEIN,'#fff7e6',breed(.4,3.6,22)),
-    weg('groot',GROOT,'#f7cf7d',breed(1.6,7.5,31)),
+    weg('groot',GROOT,'#f8dc9c',breed(1.6,7.5,31)),
     weg('spoor',['rail'],'#a58672',breed(.6,1.6,4),{'line-dasharray':[3,2]}),
-    { id:'huis-schaduw', type:'fill', source:'osm', 'source-layer':'building', minzoom:14, paint:{'fill-color':'#9c4a30','fill-translate':[1.6,2],'fill-opacity':.55} },
-    { id:'huizen', type:'fill', source:'osm', 'source-layer':'building', minzoom:13, paint:{'fill-color':'#e59a72','fill-outline-color':'#c36f4b'} },
+    { id:'huis-schaduw', type:'fill', source:'osm', 'source-layer':'building', minzoom:14, paint:{'fill-color':'#9c4a30','fill-translate':[1.6,2],'fill-opacity':.3} },
+    { id:'huizen', type:'fill', source:'osm', 'source-layer':'building', minzoom:13, paint:{'fill-color':'#ecc4a2','fill-outline-color':'#cf9a74'} },
     { id:'waternaam', type:'symbol', source:'osm', 'source-layer':'waterway', filter:['==',['get','class'],'river'], layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Noto Sans Italic'],'text-size':16,'text-letter-spacing':.25}, paint:{'text-color':'#fff7e6'} },
     { id:'straatnaam', type:'symbol', source:'osm', 'source-layer':'transportation_name', minzoom:15, filter:['!=',['get','class'],'path'], layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Noto Sans Regular'],'text-size':['interpolate',['linear'],['zoom'],15,11,18,15]}, paint:{'text-color':'#5b3230','text-halo-color':'#fff7e6','text-halo-width':1.5} },
     { id:'wijknaam', type:'symbol', source:'osm', 'source-layer':'place', maxzoom:15.5, filter:['in',['get','class'],['literal',['suburb','quarter','neighbourhood']]], layout:{'text-field':['get','name'],'text-font':['Noto Sans Bold'],'text-size':13,'text-max-width':7}, paint:{'text-color':'#8f2c17','text-halo-color':'#fff7e6','text-halo-width':1.6} },
