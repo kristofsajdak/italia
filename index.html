@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Italia 2027 Firenze</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#b93f26">
+<!-- Dit toont WhatsApp als voorbeeld bij de link -->
+<meta name="description" content="Verborgen verhalen, goedkoop eten en het beste ijs van Firenze, op één kaart.">
+<meta property="og:title" content="Firenze, Italia 2027">
+<meta property="og:description" content="Verborgen verhalen, goedkoop eten en het beste ijs van Firenze, op één kaart.">
+<meta property="og:image" content="https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Firenze_Cupola_del_Duomo_dalla_Altana_della_Biblioteca_Oblate.jpg/960px-Firenze_Cupola_del_Duomo_dalla_Altana_della_Biblioteca_Oblate.jpg">
+<meta property="og:url" content="https://kristofsajdak.github.io/italia/">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css">
+<style>
+/* ---------- Kleuren: hier pas je de hele app aan ---------- */
+:root{
+  --dak:#b93f26; --zon:#f0b23e; --muur:#f8e7c6; --papier:#fff7e6;
+  --arno:#277f82; --cipres:#3c6647; --inkt:#35191b; --zacht:#74504a; --lijn:#e3c795;
+  --kop:"Josefin Sans","Futura","Century Gothic",sans-serif;
+  --tekst:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font:1rem/1.5 var(--tekst);color:var(--inkt);background:var(--muur);overflow:hidden}
+button,a{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--arno);outline-offset:2px}
+
+/* ---------- Indeling: gsm = kaart boven, paneel onder ---------- */
+#app{--h:45%;height:100%;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto var(--h);transition:grid-template-rows .25s}
+#app.sleept{transition:none}
+/* De greep: sleep of tik om de lijst groter of de kaart groter te maken */
+#greep{position:relative;z-index:3;height:24px;border-top:4px solid var(--inkt);background:var(--papier);touch-action:none;cursor:ns-resize}
+#greep::before{content:"";position:absolute;inset:-20px 0 0}
+#greep::after{content:"";position:absolute;left:50%;top:7px;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:#b98f6a}
+#app.detail .tabs,#app.detail .filters{display:none}
+header{background:var(--dak);color:var(--papier);padding:max(10px,env(safe-area-inset-top)) 0 10px;z-index:2}
+.titel{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px 8px}
+h1{font:700 2rem/1 var(--kop);margin:0;padding-top:6px}
+.titel p{margin:0;font-size:0.875rem}
+.hartjes{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:22px;background:var(--papier);color:var(--inkt);font-weight:600;white-space:nowrap}
+.hartjes[aria-pressed=true]{background:var(--zon)}
+.hartjes svg{width:20px;height:20px;fill:var(--dak)}
+/* Bovenste rij: categorie. Tweede rij: de labels van die categorie. */
+.tabs{display:flex;gap:4px;padding:0 12px}
+.tabs button{flex:1 1 auto;min-height:44px;padding:3px 6px 0;font:700 1.0625rem/1 var(--kop);white-space:nowrap;color:#ffe9d8;border-bottom:4px solid transparent}
+.tabs button[aria-pressed=true]{color:var(--papier);border-color:var(--zon)}
+.filters{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 4px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filters button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:2px solid #e58a6d;font-weight:600;font-size:0.9375rem;color:var(--papier)}
+.filters button[aria-pressed=true]{background:var(--zon);border-color:var(--zon);color:var(--inkt)}
+
+#kaartvak{position:relative;overflow:hidden;background:var(--muur)}
+#kaart{position:absolute;inset:0}
+.locatie{position:absolute;right:12px;top:12px;z-index:3;min-height:44px;padding:0 14px;border-radius:22px;background:var(--papier);font-weight:600;box-shadow:0 2px 0 var(--inkt)}
+#melding{position:fixed;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));z-index:9;max-width:396px;padding:8px 8px 8px 16px;border-radius:14px;background:var(--inkt);color:var(--papier);font-size:0.9375rem;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+#melding p{flex:1 1 180px;margin:6px 0}
+#melding button{min-height:44px;padding:0 12px;border-radius:22px;font-weight:700;color:var(--zon)}
+
+#paneel{background:var(--papier);overflow-y:auto;overscroll-behavior:contain;z-index:2;padding-bottom:env(safe-area-inset-bottom)}
+
+/* ---------- Lijst ---------- */
+.gedeeld{background:var(--zon);padding:12px 16px}
+.gedeeld p{margin:0 0 8px;font-weight:600}
+.knoppen{display:flex;flex-wrap:wrap;gap:8px}
+.knop{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:8px 18px;border-radius:23px;background:var(--dak);color:var(--papier);font-weight:700;text-decoration:none;text-align:center}
+.knop.licht{background:var(--muur);color:var(--inkt)}
+.lijst{list-style:none;margin:0;padding:0}
+.lijst li{display:grid;grid-template-columns:minmax(0,1fr) 52px;align-items:center;border-bottom:1px solid var(--lijn)}
+.rij{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center;padding:12px 0 12px 16px;text-align:left;width:100%}
+.rij:hover strong{color:var(--dak)}
+.prent{border-radius:12px;display:grid;place-items:center;overflow:hidden}
+.rij .prentvak .prent{display:grid;width:64px;height:64px}
+.prent svg{width:82%;height:82%}
+.rij strong{display:block;font:700 1.1875rem/1.15 var(--kop);padding-top:3px}
+.rij span span{display:block;font-size:0.9375rem;line-height:1.35;color:var(--zacht)}
+.hart{width:48px;height:48px;display:grid;place-items:center}
+.hart svg{width:26px;height:26px;fill:none;stroke:var(--dak);stroke-width:2}
+.hart[aria-pressed=true] svg{fill:var(--dak)}
+.leeg{padding:22px 16px;margin:0}
+
+/* ---------- Detail: eerst prijs en uren, dan pas de rest ---------- */
+.cijfers{display:flex!important;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:5px}
+.cijfers b{padding:1px 9px;border-radius:7px;background:var(--zon);color:var(--inkt);font-size:0.9375rem}
+.cijfers span{color:var(--inkt)!important;font-weight:500}
+.beeld{position:relative;height:196px;margin:0}
+.beeld figcaption{position:absolute;left:12px;bottom:12px;padding:3px 10px;border-radius:12px;background:var(--papier);font-size:0.8125rem;font-weight:600}
+.beeld .prent{height:100%;border-radius:0}
+.beeld img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* Deze balk blijft altijd staan, hoe ver je ook scrolt */
+.balkje{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:auto minmax(0,1fr) 48px;align-items:center;gap:6px;height:56px;padding:0 8px 0 6px;background:var(--papier);border-bottom:2px solid var(--inkt)}
+.balkje .terug{display:flex;align-items:center;gap:4px;min-height:48px;padding:0 10px 0 6px;font-weight:700;color:#8f2c17}
+.balkje .terug svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.balkje span{opacity:0;transition:opacity .15s;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 1.0625rem/1.4 var(--kop);padding-top:4px;text-align:center}
+.balkje.toon span{opacity:1}
+.kopje{display:flex;justify-content:space-between;align-items:center;margin:0;padding:11px 16px 7px;background:var(--muur);font:700 1.125rem/1.2 var(--kop)}
+.kopje span{font-family:var(--tekst);font-size:0.9375rem;font-weight:600}
+.buren{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:22px}
+.buren button{padding:12px 14px;border-radius:12px;background:var(--muur);text-align:left}
+.buren button:last-child{text-align:right}
+.buren span{display:block;font-size:0.875rem}.buren strong{font:700 1.0625rem/1.2 var(--kop)}
+.info{padding:16px 16px 28px}
+.info h2{font:700 1.75rem/1.05 var(--kop);margin:0 0 2px;padding-top:4px}
+.kort{margin:0;color:var(--zacht)}
+.info h3{font:700 1.1875rem/1.2 var(--kop);margin:24px 0 6px}
+.info p{max-width:62ch}
+.info>p{margin:0 0 8px}
+.kern{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));margin:14px 0 12px;border:3px solid var(--inkt);border-radius:14px;overflow:hidden}
+.kern>div{padding:11px 14px 10px}
+.kern div>span{display:block;font-size:0.875rem;line-height:1.3}
+.kern strong{display:block;font:700 1.5rem/1.1 var(--kop);padding-top:6px;white-space:nowrap}
+.kern .prijs{background:var(--zon)}
+.kern .open{background:#d4e9e4}
+.kern .lijn{grid-column:1/-1;background:#d4e9e4;border-top:2px solid var(--inkt);padding:11px 14px 8px}
+.balk{position:relative;height:12px;border-radius:6px;background:var(--papier);overflow:hidden}
+.balk i{position:absolute;top:0;bottom:0;background:var(--arno);border-radius:6px}
+/* 8, 12, 14, 18 en 22 uur op hun echte plaats onder het balkje */
+.schaal{position:relative;height:20px;margin-top:4px;font-size:0.8125rem}
+.schaal span{position:absolute;transform:translateX(-50%)}
+.schaal span:nth-child(1){left:0;transform:none}.schaal span:nth-child(2){left:28.57%}.schaal span:nth-child(3){left:42.86%}.schaal span:nth-child(4){left:71.43%}.schaal span:nth-child(5){left:auto;right:0;transform:none}
+.acties{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px}
+.acties .knop{min-height:50px;padding:8px 10px}
+.info .labels{margin:14px 0 0;font-weight:600;color:#2f5a3a}
+.vak{margin:18px 0 0;padding:14px 16px;border-radius:12px;background:#dfe8cc}
+.vak.geel{background:#fbe3ac}
+.vak h3{margin:0 0 4px}.vak p{margin:0}
+.menu{list-style:none;margin:0;padding:0}
+.menu li{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:9px 0;border-bottom:1px solid var(--lijn)}
+.menu li:last-child{border-bottom:0}
+.menu strong,.menu span{display:block}.menu span{color:var(--zacht);font-size:0.9375rem;line-height:1.35}
+.menu b{flex:none;font:700 1.1875rem/1 var(--kop)}
+.info .adres{margin-top:20px;font-weight:600}.adres a,.tekstknop{display:inline-flex;align-items:center;min-height:44px;padding:0;color:#8f2c17;font-weight:600;text-decoration:underline}
+.info summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer;color:#8f2c17}
+.info summary::before{content:"+";width:20px;font-weight:700}.info details[open] summary::before{content:"-"}
+.bronnen{margin:0;padding-left:20px}.bronnen a{color:#8f2c17;overflow-wrap:anywhere}
+.krediet{font-size:0.8125rem;color:var(--zacht)}
+
+.status{font-weight:700!important}.status.ja{color:#1d6467!important}.status.nee{color:#a3311b!important}
+.balk em{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:var(--dak)}
+/* Gevonden: de stempel op een verborgen verhaal */
+.stempel{position:absolute;right:18px;top:20px;width:92px;height:92px;display:grid;place-items:center;border:4px double var(--dak);border-radius:50%;background:var(--papier);color:var(--dak);font:700 0.9375rem/1 var(--kop);padding-top:4px;transform:rotate(-14deg)}
+.stempel.nieuw{animation:stempel .35s cubic-bezier(.3,1.5,.6,1)}
+@keyframes stempel{from{transform:rotate(8deg) scale(2);opacity:0}}
+.prentvak{position:relative}
+.vink{position:absolute;right:-5px;bottom:-5px;width:24px;height:24px;border-radius:50%;background:var(--cipres);border:2px solid var(--papier)}
+.vink::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.knop.vondst{width:100%;margin-top:12px;background:var(--papier);color:var(--inkt)}
+.tipje{margin:0;padding:10px 16px;background:#d4e9e4;font-size:0.9375rem}
+
+/* ---------- Spelden op de kaart ---------- */
+.speld{width:54px;padding:0;z-index:1} /* geen position hier: de kaart plaatst de speld zelf */
+.speld .prent{width:54px;height:54px;border:3px solid var(--inkt);border-radius:50%;background:var(--kl);transition:transform .15s}
+.speld::after{content:"";display:block;width:4px;height:12px;background:var(--inkt);margin:0 auto;border-radius:0 0 3px 3px}
+.speld:hover,.speld.actief{z-index:5}
+.speld.actief .prent{transform:scale(1.22);transform-origin:50% 100%;border-color:var(--dak)}
+.speld b{position:absolute;top:100%;left:50%;transform:translate(-50%,-2px);font:700 0.875rem/1.1 var(--kop);white-space:nowrap;color:var(--inkt);text-shadow:0 0 3px var(--papier),0 0 3px var(--papier),0 0 4px var(--papier),0 0 5px var(--papier);display:none}
+.speld.actief b,.speld:hover b{display:block}
+.ik{width:22px;height:22px;border-radius:50%;background:#1769d2;border:4px solid #fff;box-shadow:0 0 0 2px #1769d2}
+.maplibregl-ctrl-attrib{font-size:0.6875rem}
+
+/* ---------- Computer: paneel links, kaart rechts ---------- */
+@media(min-width:800px){
+  #app{grid-template:auto minmax(0,1fr)/420px minmax(0,1fr)}
+  #greep{display:none}
+  header{grid-column:1}
+  .filters{flex-wrap:wrap}
+  .tabs button:hover{color:var(--papier)}
+  #kaartvak{grid-column:2;grid-row:1/3}
+  #paneel{grid-column:1;grid-row:2;border-right:4px solid var(--inkt)}
+  header{border-right:4px solid var(--inkt)}
+  .beeld{height:230px}
+}
+@media(max-width:799px){.speld{width:44px}.speld .prent{width:44px;height:44px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="titel">
+      <div><h1>Firenze</h1><p>Italia 2027, zaterdag 27 maart</p></div>
+      <button class="hartjes" id="toonFavs" aria-pressed="false" aria-label="Toon mijn favorieten">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21S3 15 3 8.6C3 5.500 5.400 3.500 7.800 3.500c1.800 0 3.300 1 4.200 2.500.9-1.500 2.400-2.500 4.200-2.500 2.400 0 4.800 2 4.800 5.100C21 15 12 21 12 21z"/></svg>
+        <span id="aantalFavs">0</span>
+      </button>
+    </div>
+    <div class="tabs" id="tabs" role="group" aria-label="Categorie"></div>
+    <div class="filters" id="filters" role="group" aria-label="Labels" hidden></div>
+  </header>
+  <div id="kaartvak">
+    <div id="kaart" role="region" aria-label="Kaart van Firenze"></div>
+    <button class="locatie" id="locatie">Waar ben ik?</button>
+  </div>
+  <button id="greep" aria-label="Lijst groter of kleiner maken"></button>
+  <main id="paneel" tabindex="-1"></main>
+</div>
+<div id="melding" role="status" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
+<script>
+{
+/* =====================================================================
+   1. DE PLEKKEN. Wil je iets veranderen of toevoegen? Dat doe je hier.
+   ===================================================================== */
+// foto: vrije foto bovenaan. uitsnede: welk deel je ziet. voorbeeld: het gerecht, maar niet in deze zaak gemaakt.
+// kijk: de fotoknop, [tekst, link]. De link gaat rechtstreeks naar een gekozen foto.
+// prijs: het grote getal, met eronder waarvoor.  za: open op zaterdag, [van, tot] in uren (8.5 = 8.30).
+// Wisten de bronnen het niet eens over de uren? Dan staan hier de voorzichtigste.
+const plekken = [
+  // --- Verborgen verhalen: klein en bijzonder, maar makkelijk te vinden ---
+  { id:'lastpak', naam:'De lastpak van Michelangelo', soort:'zien', kort:'Een gezicht, stiekem in de muur gekrast',
+    lat:43.76925, lon:11.25583, prent:'gezicht', kleur:'#f3c766', labels:['gratis','altijd','legende'], prijs:'Gratis', per:'op straat', za:[0,24],
+    vind:'Sta voor de hoofdingang van Palazzo Vecchio. Ga naar de rechterhoek van de gevel, achter het grote beeld van Hercules, en zoek laag op de muur.',
+    waarom:'In de muur van Palazzo Vecchio staat een mannengezicht gekrast. Volgens de legende werd Michelangelo hier telkens aangeklampt door dezelfde zeurpiet. Uit verveling kraste hij diens profiel in de steen, met zijn handen achter zijn rug. In het Italiaans heet het L\'Importuno, de lastpak.',
+    echt:'Niemand weet zeker wie het maakte. In 2020 vond een kunsthistoricus wel aanwijzingen dat het echt van Michelangelo kan zijn, van rond 1504.',
+    adres:'Palazzo Vecchio, Piazza della Signoria', zoek:'43.76925,11.25583',
+    foto:'https://upload.wikimedia.org/wikipedia/commons/9/9a/Il_volto_scolpito_sul_muro_di_Palazzo_Vecchio%2C_Firenze_%28cropped%29.jpg',
+    uitsnede:'50% 38%', krediet:'Giovanni0405, CC BY-SA 4.0', bron:'https://commons.wikimedia.org/wiki/File:Il_volto_scolpito_sul_muro_di_Palazzo_Vecchio,_Firenze_(cropped).jpg',
+    kijk:['Foto van het gezicht','https://commons.wikimedia.org/wiki/File:Il_volto_scolpito_sul_muro_di_Palazzo_Vecchio,_Firenze_(cropped).jpg'],
+    bronnen:[['The History of Art','https://www.thehistoryofart.org/it/michelangelo/limportuno-di-michelangelo/'],['Smithsonian: het onderzoek','https://www.smithsonianmag.com/smart-news/new-research-says-michelangelo-may-have-made-carving-palazzo-vecchio-180976310/']] },
+
+  { id:'rozen', naam:'Giardino delle Rose', soort:'zien', kort:'Rustige tuin met uitzicht en Belgische beelden',
+    lat:43.76299, lon:11.26282, prent:'rozen', kleur:'#a9c08a', labels:['gratis','uitzicht','waar'], prijs:'Gratis', per:'geen ticket nodig', za:[9,17],
+    vind:'De ingang is in Viale Giuseppe Poggi 2, net onder Piazzale Michelangelo. De meeste toeristen lopen er voorbij.',
+    waarom:'Een tuin in terrassen met zicht over heel Firenze, veel rustiger dan het bekende uitkijkpunt erboven. Tussen de rozen staan beelden van een Belg: Jean-Michel Folon. Zijn weduwe schonk ze aan de stad. Een ervan is een grote bronzen lijst waar je Firenze door ziet als een schilderij. Perfect voor een groepsfoto.',
+    echt:'Helemaal echt. Sinds 2011 staan er tien bronzen beelden en twee gipsen. Eind maart bloeien de rozen meestal nog niet, maar het uitzicht is er altijd.',
+    adres:'Viale Giuseppe Poggi 2', zoek:'Giardino delle Rose, Viale Giuseppe Poggi 2, Firenze',
+    foto:'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Giardino_delle_rose%2C_firenze%2C_veduta.JPG/960px-Giardino_delle_rose%2C_firenze%2C_veduta.JPG',
+    uitsnede:'50% 12%', krediet:'Sailko, CC BY 3.0', bron:'https://commons.wikimedia.org/wiki/File:Giardino_delle_rose,_firenze,_veduta.JPG',
+    kijk:['Foto van het uitzicht','https://www.google.com/maps/place/Giardino+delle+rose/@43.762991,11.262792,3a,75y,90t/data=!3m6!1e2!3m4!1sCIHM0ogKEICAgICmruKdUg!2e10!7i4032!8i3024!4m5!3m4!1s0x132a53f9e6f03551:0xe76b4f3dd060f63a!8m2!3d43.7629895!4d11.2628239'],
+    bronnen:[['Italia.it, officiële toeristische site','https://www.italia.it/it/toscana/firenze/giardino-delle-rose'],['Visit Tuscany','https://www.visittuscany.com/it/attrazioni/il-giardino-delle-rose-di-firenze/']] },
+
+  { id:'apotheek', naam:'De apotheek van de monniken', soort:'zien', kort:'Een van de oudste apotheken ter wereld',
+    lat:43.77415, lon:11.24775, prent:'apotheek', kleur:'#8cc5c0', labels:['gratis','binnen','waar'], prijs:'Gratis', per:'kopen hoeft niet', za:[9.5,20],
+    vind:'Via della Scala 16, vlak bij het station. Het lijkt een gewone deur, maar loop gerust door naar binnen.',
+    waarom:'In 1221 begonnen monniken hier kruiden te kweken om zalfjes en medicijnen te maken voor hun zieken. Vandaag is het een parfumwinkel die eruitziet als een paleis. Je ruikt het al aan de deur.',
+    echt:'Echt. De monniken begonnen in 1221, en sinds 1612 mag iedereen er binnen.',
+    let:'Het is een chique winkel en parfum is er duur. Ga met een klein groepje en kijk gewoon rond.',
+    adres:'Via della Scala 16', zoek:'Officina Profumo-Farmaceutica di Santa Maria Novella, Via della Scala 16, Firenze',
+    foto:'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Farmacia_di_santa_maria_novella%2C_sala_dell%27antica_spezieria%2C_01.jpg/960px-Farmacia_di_santa_maria_novella%2C_sala_dell%27antica_spezieria%2C_01.jpg',
+    uitsnede:'50% 30%', krediet:'Francesco Bini, CC BY-SA 4.0', bron:'https://commons.wikimedia.org/wiki/File:Farmacia_di_santa_maria_novella,_sala_dell%27antica_spezieria,_01.jpg',
+    kijk:['Foto van binnen','https://www.google.com/maps/place/Officina+Profumo+-+Farmaceutica+di+Santa+Maria+Novella/@43.7740111,11.2477236,3a,75y,90t/data=!3m6!1e2!3m4!1sCIABIhDIU9A1UwN0NM5zBaOa3Sob!2e10!7i3024!8i4032!4m5!3m4!1s0x132a568faf243a17:0x7b1cdc4af6c0fb7a!8m2!3d43.7741512!4d11.2477529'],
+    bronnen:[['Italia.it, officiële toeristische site','https://www.italia.it/it/toscana/firenze/officina-profumo-farmaceutica-di-santa-maria-novella'],['Officiële site van de winkel','https://storelocator-eu.smnovella.com/it/italia/toscana/citta-metropolitana-di-firenze/firenze/officina-profumo-farmaceutica-di-santa-maria-novella-florence-via-della-scala-7']] },
+
+  { id:'bol', naam:'Waar de gouden bol neerkwam', soort:'zien', kort:'Een witte cirkel waar iedereen over loopt',
+    lat:43.7727, lon:11.2577, schuif:[-8,0], prent:'bol', kleur:'#e8785a', labels:['gratis','altijd','waar'], prijs:'Gratis', per:'op straat', za:[0,24],
+    vind:'Loop rond de Duomo naar het plein achter de koepel, richting Via dell\'Oriuolo. Kijk naar de grond: je zoekt een ronde schijf van wit marmer.',
+    waarom:'In een stormnacht in januari 1601 sloeg de bliksem in op de vergulde bol bovenop de Duomo, meer dan 100 meter hoog. Het gevaarte van bijna 2000 kilo rolde van de koepel en sloeg te pletter op het plein. De schijf toont waar.',
+    echt:'Echt gebeurd. De bol werd gemaakt in het atelier van Verrocchio, en zijn leerling Leonardo da Vinci hielp om hem omhoog te krijgen. Nu staat er een bliksemafleider op.',
+    adres:'Piazza del Duomo, achter de koepel', zoek:'Museo dell\'Opera del Duomo, Firenze',
+    foto:'https://upload.wikimedia.org/wikipedia/commons/b/b4/Ball_and_cross_of_Florence_Cathedral.JPG',
+    uitsnede:'50% 34%', krediet:'publiek domein', bron:'https://commons.wikimedia.org/wiki/File:Ball_and_cross_of_Florence_Cathedral.JPG',
+    kijk:['Foto van de schijf','https://www.lanazione.it/firenze/cupola-duomo-firenze-e31bad31'],
+    bronnen:[['La Nazione, krant van Firenze','https://www.lanazione.it/firenze/cupola-duomo-firenze-e31bad31'],['The Florentine','https://www.theflorentine.net/?p=7549']] },
+
+  { id:'raam', naam:'Het raam dat nooit dichtgaat', soort:'zien', kort:'Ze wacht al eeuwen op haar man',
+    lat:43.7757, lon:11.2602, prent:'raam', kleur:'#f09a5b', labels:['gratis','altijd','legende'], prijs:'Gratis', per:'op straat', za:[0,24],
+    vind:'Ga op Piazza Santissima Annunziata staan en zoek het rode bakstenen paleis. Het is het laatste raam rechts op de eerste verdieping.',
+    waarom:'Een jonge bruid zwaaide uit dit raam haar man uit, die naar de oorlog vertrok. Ze bleef er haar hele leven zitten wachten. Hij kwam nooit terug. Telkens als iemand het raam later wilde sluiten, brak er een storm los in het paleis. Dus blijft het op een kier.',
+    echt:'Een legende. Er bestaat nog een versie: de vrouw was de geheime liefde van Ferdinando de\' Medici, het ruiterstandbeeld op het plein dat naar haar raam kijkt.',
+    adres:'Palazzo Budini Gattai, Piazza della Santissima Annunziata', zoek:'Palazzo Budini Gattai, Firenze',
+    foto:'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Palazzo_budini_gattai_da_ss._annunziata_01.JPG/960px-Palazzo_budini_gattai_da_ss._annunziata_01.JPG',
+    uitsnede:'50% 45%', krediet:'Sailko, CC BY 3.0', bron:'https://commons.wikimedia.org/wiki/File:Palazzo_budini_gattai_da_ss._annunziata_01.JPG',
+    kijk:['Foto van het raam','https://www.lanazione.it/firenze/cosa-fare/halloween-firenze-b7337383'],
+    bronnen:[['Visit Tuscany','https://www.visittuscany.com/it/idee/i-misteri-le-stranezze-e-le-storie-spaventose-di-firenze/'],['Firenze Made in Tuscany','https://www.firenzemadeintuscany.com/it/articolo/firenze-da-scoprire-aneddoti-e-curiosita-che-nessuno-conosce/']] },
+
+  // --- Eten en drinken ---
+  { id:'nerbone', naam:'Da Nerbone', soort:'eten', kort:'Warme broodjes in de markthal sinds 1872',
+    lat:43.77628, lon:11.25329, prent:'broodje', kleur:'#f0b23e', labels:['goedkoop','traditioneel','snel'], prijs:'€5-6', per:'voor een broodje', za:[8.5,15],
+    waarom:'Streetfood zoals het hier altijd geweest is: vlees uit de bouillon, in een broodje, aan de toog. Gambero Rosso, de bekendste Italiaanse eetgids, zet het bij de beste adressen.',
+    gerechten:[['Panino con bollito','broodje gekookt rundvlees, de veilige keuze','€6'],['Panino col lampredotto','broodje koeienmaag, hét streetfood van Firenze','€5'],['Ribollita','dikke soep van brood, bonen en kool','€6,50']],
+    let:'Kom voor 12.30 uur, anders sta je lang aan te schuiven. Het broodje kan op zijn voor sluitingstijd.',
+    adres:'Mercato Centrale, gelijkvloers', zoek:'Da Nerbone, Mercato Centrale, Firenze',
+    foto:'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Lampredotto_sandwich.JPG/960px-Lampredotto_sandwich.JPG',
+    uitsnede:'50% 55%', voorbeeld:true, krediet:'Lucarelli, CC BY-SA 3.0', bron:'https://commons.wikimedia.org/wiki/File:Lampredotto_sandwich.JPG',
+    kijk:['Foto van de broodjes','https://www.google.com/maps/place/Da+Nerbone/@43.7766438,11.2537851,3a,75y,90t/data=!3m6!1e2!3m4!1sCIABIhAaFH6o4xSQUVXjaDhdaZUk!2e10!7i4032!8i3024!4m5!3m4!1s0x132a5402c7c97675:0xd445e8772ff54b4f!8m2!3d43.7762847!4d11.2532869'],
+    bronnen:[['Gambero Rosso: beste lampredotto','https://www.gamberorosso.it/notizie/classifiche/lampredotto-firenze-dove-mangiare-migliori-panini/'],['Do Eat Better: gids voor de markthal','https://doeatbetterexperience.com/it/blog/guida-mercato-centrale-firenze/'],['Florence Tourism: prijzen 2026','https://www.florencetourism.org/mercato-centrale-florence/']] },
+
+  { id:'rocco', naam:'Trattoria da Rocco', soort:'eten', kort:'Goedkoop Toscaans middageten tussen de marktkramers',
+    lat:43.77054, lon:11.26691, prent:'pot', kleur:'#e8785a', labels:['goedkoop','traditioneel','zitten'], prijs:'€5-12', per:'per gerecht', za:[12,14],
+    waarom:'Binnen in de markt van Sant\'Ambrogio, de buurtmarkt waar Firenze zelf boodschappen doet. Sinds 1986 krijgen de marktkramers hier hun middageten. Je schuift aan op houten banken, zonder poespas.',
+    gerechten:[['Ribollita','dikke soep van brood, bonen en kool'],['Polpette','gehaktballetjes'],['Pera cotta','gestoofde peer, het bekendste dessert van het huis']],
+    let:'Wees er stipt om 12.00. Er zijn maar een dertigtal plaatsen, dus ga met hoogstens vier.',
+    adres:'Mercato di Sant\'Ambrogio, Piazza Ghiberti', zoek:'Trattoria da Rocco, Mercato di Sant\'Ambrogio, Firenze',
+    foto:'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Polpette_Al_Sugo_-_Nanninella.jpg/960px-Polpette_Al_Sugo_-_Nanninella.jpg',
+    uitsnede:'50% 60%', voorbeeld:true, krediet:'Andy Li, CC0', bron:'https://commons.wikimedia.org/wiki/File:Polpette_Al_Sugo_-_Nanninella.jpg',
+    kijk:['Foto van het eten','https://www.google.com/maps/place/Trattoria+da+Rocco/@43.7704489,11.2671749,3a,75y,90t/data=!3m6!1e2!3m4!1sCIHM0ogKENStobq-1prKVA!2e10!7i2048!8i1536!4m5!3m4!1s0x132a57cfd9600d1f:0x3a27301c46c042ae!8m2!3d43.7705393!4d11.2669071'],
+    bronnen:[['Do Eat Better: gids voor Sant\'Ambrogio','https://doeatbetterexperience.com/it/blog/mercato-sant-ambrogio-firenze-guida/'],['Telepass Moveo: de wijk Sant\'Ambrogio','https://moveo.telepass.com/quartiere-sant-ambrogio-firenze/']] },
+
+  { id:'girone', naam:'I\' Girone De\' Ghiotti', soort:'eten', kort:'Enorme belegde schiacciata, hartje centrum',
+    lat:43.77053, lon:11.25569, prent:'schiacciata', kleur:'#a9c08a', labels:['goedkoop','veel','snel','veg'], prijs:'€7-10', per:'voor een schiacciata', za:[11.5,21],
+    waarom:'Schiacciata is het platte, krokante brood van Firenze. Hier wordt het royaal gevuld met Toscaanse vleeswaren, kazen en crèmes. De naam betekent "de kring van de veelvraten", naar de hel van Dante.',
+    gerechten:[['Golosa','porchetta, gorgonzola, truffelcrème en rucola'],['La Bianca','venkelsalami, geitenkaas, artisjokcrème en zongedroogde tomaat'],['Vegetarisch','onder meer met gegrilde groenten en artisjokcrème']],
+    let:'Op het middaguur staat er een lange rij. Kom om 11.30 of na 14.00.',
+    adres:'Via dei Cimatori 23r', zoek:'I\' Girone De\' Ghiotti, Via dei Cimatori 23, Firenze',
+    foto:'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Panino_prosciutteria.jpg/960px-Panino_prosciutteria.jpg',
+    uitsnede:'50% 56%', voorbeeld:true, krediet:'Tuscanfarm76, CC BY-SA 4.0', bron:'https://commons.wikimedia.org/wiki/File:Panino_prosciutteria.jpg',
+    kijk:['Foto van het broodje','https://www.google.com/maps/place/I%27+Girone+De%27+Ghiotti/@43.7705647,11.2556999,3a,75y,90t/data=!3m6!1e2!3m4!1sCIABIhBp4IZdoi6RQBfuERuUv1lc!2e10!7i3536!8i2595!4m5!3m4!1s0x132a54010f7dcbc1:0xc93c0d1bebce9db4!8m2!3d43.7705273!4d11.2556892'],
+    bronnen:[['Italy Segreta: 11 beste panini','https://italysegreta.com/it/11-best-panino-shops-in-florence/'],['In Your Pocket Florence','https://inyourpocket.com/florence/i-girone-de-ghiottii-girone-de-ghiotti_167041v']] },
+
+  { id:'gelato', naam:'Gelateria della Passera', soort:'drinken', kort:'Piepklein ijssalon met eigenzinnige smaken',
+    lat:43.76717, lon:11.25064, prent:'gelato', kleur:'#f2a7a0', labels:['ijs','goedkoop'], prijs:'€3,50', per:'voor een klein potje', za:[11,22],
+    waarom:'IJs met ingrediënten van boeren en melkerijen uit de buurt. Drie Italiaanse bronnen raden het onafhankelijk van elkaar aan: Gambero Rosso, Dissapore en Scatti di Gusto.',
+    gerechten:[['Caffè','koffie-ijs, volgens Scatti di Gusto de smaak die je niet mag missen'],['Sorbetto','sorbet van seizoensfruit']],
+    let:'De zaak is heel klein. Eet je ijsje op het pleintje.',
+    adres:'Via Toscanella 15r', zoek:'Gelateria della Passera, Via Toscanella 15, Firenze',
+    foto:'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Watermelon_and_white_chocolate_%26_pistachios_gelato%2C_Florence.jpg/960px-Watermelon_and_white_chocolate_%26_pistachios_gelato%2C_Florence.jpg',
+    uitsnede:'50% 46%', voorbeeld:true, krediet:'philip.mallis, CC BY-SA 2.0', bron:'https://commons.wikimedia.org/wiki/File:Watermelon_and_white_chocolate_%26_pistachios_gelato,_Florence.jpg',
+    kijk:['Foto van het ijsje','https://www.google.com/maps/place/Gelateria+Della+Passera/@43.7671828,11.2506308,3a,75y,90t/data=!3m6!1e2!3m4!1sCIABIhBWFPOoKQz5-czaqrOT0IuH!2e10!7i2160!8i2880!4m5!3m4!1s0x132a51553eaf7fc9:0xe3799fde7fdbad32!8m2!3d43.7671679!4d11.2506447'],
+    bronnen:[['Dissapore: beste gelaterie','https://www.dissapore.com/locali/le-migliori-gelaterie-artigianali-di-firenze/'],['Scatti di Gusto: gelaterie','https://www.scattidigusto.it/firenze-migliori-gelaterie-vicino-a-me-storiche-nuove'],['Gambero Rosso','https://www.gamberorosso.it/locali/gelateria-della-passera/']] },
+
+  { id:'oblate', naam:'Caffetteria delle Oblate', soort:'drinken', kort:'Terras met de Duomokoepel vlak voor je',
+    lat:43.77265, lon:11.25944, schuif:[8,0], prent:'terras', kleur:'#8cc5c0', labels:['koffie','terras','uitzicht','goedkoop','groep'], prijs:'€1,30-2', per:'voor een espresso', za:[10,22.5],
+    waarom:'Op het dakterras van een stadsbibliotheek in een oud klooster kijk je recht op de koepel. Er komen veel studenten, en je betaalt er geen toeristenprijs voor het uitzicht.',
+    gerechten:[['Caffè','espresso. Dat krijg je als je gewoon "koffie" bestelt','€1,30-2'],['Lunch','eenvoudige dagschotels, je kiest aan de toog']],
+    let:'Ga binnen via Via dell\'Oriuolo en neem de trap of lift naar boven. Stil zijn onderweg: mensen studeren er.',
+    adres:'Via dell\'Oriuolo 24', zoek:'Caffetteria delle Oblate, Via dell\'Oriuolo, Firenze',
+    foto:'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Firenze_Cupola_del_Duomo_dalla_Altana_della_Biblioteca_Oblate.jpg/960px-Firenze_Cupola_del_Duomo_dalla_Altana_della_Biblioteca_Oblate.jpg',
+    uitsnede:'50% 12%', krediet:'Giaccai, CC BY-SA 4.0', bron:'https://commons.wikimedia.org/wiki/File:Firenze_Cupola_del_Duomo_dalla_Altana_della_Biblioteca_Oblate.jpg',
+    kijk:['Foto: koffie met zicht','https://www.google.com/maps/place/Caffetteria+delle+Oblate/@43.7723853,11.2593233,3a,75y,90t/data=!3m6!1e2!3m4!1sCIABIhA0Eu4rb-navbRLqHPpXY70!2e10!7i3072!8i4096!4m5!3m4!1s0x132a5404239efca5:0x8adc9239033a1607!8m2!3d43.7726527!4d11.2594357'],
+    bronnen:[['Visit Tuscany: terrassen met uitzicht','https://www.visittuscany.com/it/idee/terrazze-con-vista-a-firenze/'],['Le Strade','https://le-strade.com/caffetteria-delle-oblate-firenze/']] },
+];
+
+// De categorieën, elk met hun eigen labels. Een label zonder plekken wordt vanzelf niet getoond als filter.
+const soorten = {
+  zien:{ tab:'Verhalen', titel:'Verborgen verhalen', labels:{ gratis:'Gratis', altijd:'Dag en nacht', uitzicht:'Mooi uitzicht', legende:'Legende', waar:'Waargebeurd', binnen:'Binnen, ook bij regen' } },
+  eten:{ tab:'Eten', titel:'Eten', labels:{ goedkoop:'Goedkoop', traditioneel:'Traditioneel', veel:'Grote porties', snel:'Snel', veg:'Vegetarisch', zitten:'Aan tafel', groep:'Goed voor groepen' } },
+  drinken:{ tab:'IJs en koffie', titel:'IJs, koffie en terras', labels:{ ijs:'Gelato', koffie:'Koffie', terras:'Terras', uitzicht:'Mooi uitzicht', goedkoop:'Goedkoop', groep:'Goed voor groepen' } },
+};
+
+/* =====================================================================
+   2. DE TEKENINGEN (SVG)
+   ===================================================================== */
+const D='#b93f26', K='#35191b', P='#fff7e6', Z='#f0b23e', G='#3c6647', A='#277f82';
+const tekening = {
+  gezicht:`<path fill="#d9b277" d="M8 12h84v76H8z"/><path fill="#c39a5e" d="M8 80h84v8H8zM84 12h8v76h-8z"/><path stroke="#a67f48" stroke-width="2" d="M14 20l8 3M72 24l7-2M16 70l6-3M70 72l8 2"/><path fill="none" stroke="${K}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M62 22c-12-5-25 1-26 12l-1 6-8 12 7 2-1 5 3 2-2 5 4 8c6 2 10 0 13-3l3 10M62 22c9 7 9 20 5 30l3 28"/><path fill="none" stroke="${K}" stroke-width="3" stroke-linecap="round" d="M39 39l8-1M42 43h4M57 43c6-2 7 8 1 9M36 61h8"/>`,
+  rozen:`<path fill="#8cc5c0" d="M8 10h84v50H8z"/><circle cx="72" cy="26" r="9" fill="${Z}"/><path fill="${D}" d="M30 48c0-9 5-14 10-16 5 2 10 7 10 16z"/><path fill="${P}" d="M26 48h44v10H26z"/><path fill="${G}" d="M4 58c24-9 66-9 92 0v34H4z"/><path stroke="#24452f" stroke-width="3" d="M24 66v24M50 64v26M76 66v24"/><g fill="${D}"><circle cx="24" cy="66" r="11"/><circle cx="50" cy="61" r="13"/><circle cx="76" cy="66" r="11"/></g><g fill="none" stroke="${P}" stroke-width="2.500" stroke-linecap="round"><path d="M19 66c0-7 10-7 10 0 0 4-6 5-6 1M44 61c0-8 12-8 12 0 0 5-8 6-8 1M71 66c0-7 10-7 10 0 0 4-6 5-6 1"/></g><path fill="#8fb56b" d="M24 84c-9 0-11-6-11-6 7-2 11 2 11 6zM50 84c9 0 11-6 11-6-7-2-11 2-11 6zM76 86c-9 0-11-6-11-6 7-2 11 2 11 6z"/>`,
+  apotheek:`<path fill="#8f5230" d="M8 84h84v8H8z"/><path fill="${P}" d="M30 34h40c8 10 10 22 8 34l-4 16H26l-4-16c-2-12 0-24 8-34z"/><path fill="#e0c69a" d="M60 34h10c8 10 10 22 8 34l-4 16H60c7-16 7-34 0-50z"/><path fill="${P}" d="M32 26h36v8H32z"/><path fill="${A}" d="M27 20h46v7H27z"/><path fill="${A}" d="M34 20c0-8 7-12 16-12s16 4 16 12z"/><circle cx="50" cy="7" r="4" fill="${Z}"/><path fill="${A}" d="M21 46h58l1 5H20zM23 74h54l-1 5H24z"/><path stroke="${G}" stroke-width="3" d="M50 71V55"/><path fill="${G}" d="M50 64c-11 0-13-8-13-8 9-2 13 3 13 8zM50 61c11 0 13-8 13-8-9-2-13 3-13 8z"/><circle cx="50" cy="54" r="3.500" fill="${D}"/>`,
+  bol:`<path fill="${P}" d="M78 4L58 30l9 2-13 18 27-25-10-2L90 4z"/><ellipse cx="46" cy="82" rx="42" ry="11" fill="#8f2c17"/><ellipse cx="46" cy="80" rx="36" ry="8" fill="${P}"/><circle cx="44" cy="54" r="24" fill="${Z}"/><path fill="#c9821f" d="M54 32a24 24 0 01-18 45c18-4 25-26 18-45z"/><path fill="#ffe6a3" d="M27 50c1-8 6-13 13-15-5 4-8 9-9 16z"/><path stroke="${K}" stroke-width="3" stroke-linecap="round" d="M8 64l7 3M12 50l7 4M74 66l7-3"/><path fill="none" stroke="#c9821f" stroke-width="2" d="M21 58c14 6 32 6 46 0"/>`,
+  raam:`<path fill="#b5532f" d="M8 8h84v84H8z"/><path stroke="#963f20" stroke-width="2" d="M8 22h84M8 36h84M8 50h84M8 64h84M8 78h84"/><path fill="${P}" d="M24 26h52v58H24z"/><path fill="#e0c69a" d="M18 84h64v7H18zM20 20L50 8l30 12v7H20z"/><path fill="${K}" d="M31 33h38v51H31z"/><path fill="${Z}" d="M45 33h10v51H45z"/><path fill="${G}" d="M31 33l14 5v42l-14 4zM69 33H55v51h14z"/><path stroke="#24452f" stroke-width="2" d="M33 44l10 2M33 53l10 1M33 62l10-1M33 71l10-2M57 42h10M57 51h10M57 60h10M57 69h10M57 78h10"/><circle cx="50" cy="60" r="4" fill="${K}"/><path fill="${K}" d="M44 84c0-14 3-18 6-18s5 4 5 18z"/>`,
+  pot:`<path fill="none" stroke="${P}" stroke-width="3" stroke-linecap="round" d="M38 30c-5-6 5-10 0-17M51 28c-5-6 5-10 0-17M64 30c-5-6 5-10 0-17"/><path fill="${D}" d="M18 46h64l-5 34c-1 6-5 9-11 9H34c-6 0-10-3-11-9z"/><path fill="#8f2c17" d="M60 46h22l-5 34c-1 6-5 9-11 9h-9c4-12 4-28 3-43z"/><ellipse cx="50" cy="46" rx="34" ry="9" fill="${K}"/><ellipse cx="50" cy="45" rx="28" ry="6" fill="${Z}"/><circle cx="42" cy="44" r="3" fill="${G}"/><circle cx="57" cy="46" r="3" fill="${P}"/><path fill="none" stroke="${K}" stroke-width="5" d="M18 54c-12-2-12 13 2 13M82 54c12-2 12 13-2 13"/>`,
+  broodje:`<path fill="#d98b3a" d="M14 48c0-20 18-30 36-30s36 10 36 30z"/><path fill="#b96d24" d="M64 21c13 5 22 14 22 27H68c1-11 0-20-4-27z"/><g stroke="${P}" stroke-width="3" stroke-linecap="round"><path d="M34 30l5-3M48 25h5M28 40l4-3M44 37l5-2"/></g><path fill="${G}" d="M10 48h80c2 9-8 10-12 4-5 8-13 8-17 0-5 8-14 8-19 0-4 8-13 8-17 0-5 7-16 5-15-4z"/><path fill="${D}" d="M14 58c12-5 24 3 36 0s24-4 36 1v8H14z"/><path fill="#d98b3a" d="M14 67h72v7c0 7-5 11-12 11H26c-7 0-12-4-12-11z"/>`,
+  schiacciata:`<path fill="#e5a44c" d="M12 34l62-14 14 12-62 15z"/><path fill="#c27b2b" d="M26 47l62-15v9L26 57z"/><g fill="#a8621f"><circle cx="34" cy="34" r="2.500"/><circle cx="50" cy="31" r="2.500"/><circle cx="66" cy="27" r="2.500"/><circle cx="43" cy="39" r="2.500"/><circle cx="60" cy="35" r="2.500"/><circle cx="76" cy="31" r="2.500"/></g><path fill="${G}" d="M24 56l64-15 3 7-65 17z"/><path fill="${D}" d="M25 63l65-16 1 7-65 17z"/><path fill="${P}" d="M25 70l65-16v5L26 76z"/><path fill="#c27b2b" d="M26 75l64-16v10L26 86z"/><path fill="#e5a44c" d="M12 34l14 13v39L12 72z"/><path fill="${G}" d="M12 47l14 13v8L12 55z"/>`,
+  gelato:`<path fill="#d98b3a" d="M30 52h40L50 95z"/><path fill="#b96d24" d="M54 52h16L50 95z"/><path stroke="#8f5518" stroke-width="2" d="M36 53l20 28M47 53l12 18M64 53L45 82M53 53L40 72"/><circle cx="37" cy="41" r="16" fill="${P}"/><circle cx="63" cy="41" r="16" fill="#8fb56b"/><circle cx="50" cy="24" r="17" fill="${D}"/><path fill="#8f2c17" d="M58 9a17 17 0 01-4 32c7-9 9-21 4-32z"/><path fill="${P}" d="M39 20c2-6 6-8 10-8-4 3-6 6-7 10z"/><path fill="#d98b3a" d="M26 50h48v6H26z"/>`,
+  terras:`<path fill="${D}" d="M10 34C18 14 34 8 50 8s32 6 40 26z"/><path fill="${P}" d="M26 34c2-14 10-22 24-26 14 4 22 12 24 26H60c0-12-4-20-10-26-6 6-10 14-10 26z"/><path stroke="${K}" stroke-width="4" d="M50 34v52"/><path fill="${K}" d="M16 60h68v6H16zM36 86h28v5H36z"/><path fill="${P}" d="M22 45h18v8c0 5-3 7-7 7h-4c-4 0-7-2-7-7z"/><path fill="none" stroke="${P}" stroke-width="3" d="M40 48c7-1 7 8-1 8"/><path fill="${Z}" d="M62 44h13l-2 16H64z"/><path stroke="${G}" stroke-width="3" d="M70 48l5-12"/>`,
+};
+const prent = p => `<span class="prent" style="--kl:${p.kleur};background:${p.kleur}"><svg viewBox="0 0 100 100" aria-hidden="true">${tekening[p.prent]}</svg></span>`;
+const hartje = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21S3 15 3 8.600C3 5.500 5.400 3.500 7.800 3.500c1.800 0 3.300 1 4.200 2.500.9-1.500 2.400-2.500 4.200-2.500 2.400 0 4.800 2 4.800 5.100C21 15 12 21 12 21z"/></svg>';
+
+/* =====================================================================
+   3. TOESTAND: wat is er gekozen, bewaard, gedeeld?
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const vind = id => plekken.find(p => p.id === id);
+const SLEUTEL = 'italia2027-favorieten';
+let favs = [];
+try { favs = JSON.parse(localStorage.getItem(SLEUTEL) || '[]').filter(vind); } catch { favs = []; }
+let tab = 'alles';                 // gekozen categorie
+const actief = new Set();          // gekozen labels binnen die categorie
+let alleenFavs = false, gekozen = null, ikBen = null, lijstStand = 0;
+
+// Het adres onthoudt waar je bent:  #plek-duomo  is een plek,  #lijst-nerbone-gelato  een gedeelde lijst.
+const leesLijst = () => (location.hash.match(/^#lijst-([a-z-]+)$/)?.[1] || '').split('-').filter(vind);
+const leesPlek = () => vind(location.hash.match(/^#plek-([a-z]+)$/)?.[1])?.id || null;
+let gedeeld = leesLijst();
+
+const inStad = () => ikBen && Math.abs(ikBen.lat-43.775) < .05 && Math.abs(ikBen.lon-11.255) < .1;
+const meter = p => { const r = Math.PI/180; return Math.hypot((p.lon-ikBen.lon)*r*Math.cos(p.lat*r), (p.lat-ikBen.lat)*r) * 6371000; };
+function zichtbaar(){
+  const ps = plekken.filter(p =>
+    (!gedeeld.length || gedeeld.includes(p.id)) && (!alleenFavs || favs.includes(p.id)) &&
+    (tab === 'alles' || p.soort === tab) && [...actief].every(l => p.labels.includes(l)));
+  return inStad() ? ps.sort((a,b) => meter(a) - meter(b)) : ps; // weten we waar je bent, dan staat het dichtste eerst
+}
+function afstand(p){
+  if (!ikBen) return '';
+  const m = meter(p);
+  return m > 5000 ? `${Math.round(m/1000)} km` : `${Math.max(1,Math.round(m*1.3/75))} min stappen`;
+}
+const mapsZoek  = p => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.zoek);
+const mapsRoute = p => 'https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=' + encodeURIComponent(p.zoek);
+// Delen. Alle links wijzen naar dit webadres, ook als je het losse bestand opent.
+const ADRES = 'https://kristofsajdak.github.io/italia/';
+const webadres = () => ADRES || (location.protocol.startsWith('http') ? basis() : '');
+const meervoud = n => n === 1 ? '1 plek' : n + ' plekken';
+function deel(ids, enkel){
+  if (!webadres()) return meld('Delen werkt zodra de app online staat. Nu is het nog een bestand op jouw toestel.');
+  const tekst = enkel ? `${vind(ids[0]).naam} in Firenze: ${vind(ids[0]).kort.toLowerCase()}. Bekijk het hier:`
+    : `Mijn ${meervoud(ids.length)} in Firenze: ${ids.map(id => vind(id).naam).join(', ')}. Open ze op de kaart:`;
+  const url = webadres() + (enkel ? '#plek-' + ids[0] : '#lijst-' + ids.join('-'));
+  const a = document.createElement('a'); a.href = 'https://wa.me/?text=' + encodeURIComponent(tekst + '\n' + url); a.target = '_blank'; a.rel = 'noopener'; a.click();
+}
+function hertekend(doe){ const y = $('paneel').scrollTop; doe(); teken(); $('paneel').scrollTop = y; }
+function wisselFav(id){
+  const voor = favs, weg = favs.includes(id);
+  hertekend(() => { favs = weg ? favs.filter(x => x !== id) : [...favs, id]; bewaar(); });
+  if (weg) meld(`${vind(id).naam} is geen favoriet meer.`, [['Zet terug', () => hertekend(() => { favs = voor; bewaar(); })]]);
+}
+// Verborgen verhalen die je al gevonden hebt
+const VONDST = 'italia2027-gevonden';
+let gevonden = [];
+try { gevonden = JSON.parse(localStorage.getItem(VONDST) || '[]').filter(vind); } catch { gevonden = []; }
+function wisselVondst(id){
+  const nieuw = !gevonden.includes(id);
+  hertekend(() => { gevonden = nieuw ? [...gevonden, id] : gevonden.filter(x => x !== id); try { localStorage.setItem(VONDST, JSON.stringify(gevonden)); } catch {} });
+  if (!nieuw) return;
+  $('paneel').scrollTop = 0; document.querySelector('.stempel')?.classList.add('nieuw');
+  const alle = plekken.filter(p => p.echt);
+  meld(gevonden.length === alle.length ? 'Bravo! Je kent nu alle geheimen van Firenze.' : `Gevonden! ${gevonden.length} van ${alle.length}.`);
+}
+function bewaar(){ try { localStorage.setItem(SLEUTEL, JSON.stringify(favs)); } catch {} }
+// Een melding onderaan, eventueel met knoppen: [['Zet terug', functie], ...]
+function meld(tekst, acties = [], blijft = false){
+  const m = $('melding'), p = document.createElement('p'); p.textContent = tekst; m.replaceChildren(p);
+  for (const [naam, doe] of acties) { const b = document.createElement('button'); b.textContent = naam; b.onclick = () => { m.hidden = true; doe?.(); }; m.append(b); }
+  m.hidden = false; clearTimeout(meld.t); if (!blijft) meld.t = setTimeout(() => m.hidden = true, 7000);
+}
+
+/* =====================================================================
+   4. HET SCHERM TEKENEN
+   ===================================================================== */
+const link = (url,t,k='') => `<a class="knop ${k}" href="${url}" target="_blank" rel="noopener">${t}</a>`;
+const uur = u => Math.floor(u) + '.' + String(Math.round(u % 1 * 60)).padStart(2,'0');
+const uren = p => p.za[1] - p.za[0] === 24 ? 'Altijd' : `${uur(p.za[0])}-${uur(p.za[1])}`;
+const REISDAG = [2027, 2, 27];      // jaar, maand (0 = januari), dag
+function nuUur(){ const n = new Date(); return n.getFullYear() === REISDAG[0] && n.getMonth() === REISDAG[1] && n.getDate() === REISDAG[2] ? n.getHours() + n.getMinutes()/60 : null; }
+function status(p){
+  const u = nuUur(); if (u === null || uren(p) === 'Altijd') return null;
+  if (u < p.za[0]) return ['nee', 'Opent om ' + uur(p.za[0])];
+  if (u >= p.za[1]) return ['nee', 'Nu gesloten'];
+  return p.za[1] - u <= .75 ? ['nee', 'Sluit om ' + uur(p.za[1])] : ['ja', 'Nu open'];
+}
+// Balkje van 8 tot 22 uur: zo zie je in een oogopslag wanneer je er terechtkunt.
+function balk(p){
+  const plek = u => Math.min(100, Math.max(0, (u-8)/14*100));
+  return `<div class="balk" role="img" aria-label="Open op zaterdag: ${uren(p)}"><i style="left:${plek(p.za[0])}%;right:${100-plek(p.za[1])}%"></i>${nuUur() === null ? '' : `<em style="left:${plek(nuUur())}%"></em>`}</div><div class="schaal" aria-hidden="true"><span>8</span><span>12</span><span>14</span><span>18</span><span>22 uur</span></div>`;
+}
+const hartKnop = p => `<button class="hart" data-fav="${p.id}" aria-pressed="${favs.includes(p.id)}" aria-label="${p.naam} bewaren">${hartje}</button>`;
+
+const rij = p => `<li><button class="rij" data-open="${p.id}"><span class="prentvak">${prent(p)}${gevonden.includes(p.id) ? '<i class="vink" role="img" aria-label="Gevonden"></i>' : ''}</span><span><strong>${p.naam}</strong><span>${p.kort}</span><span class="cijfers"><b>${p.prijs}</b>${status(p) ? `<span class="status ${status(p)[0]}">${status(p)[1]}</span>` : ''}<span>${uren(p) === 'Altijd' ? 'altijd open' : 'za ' + uren(p)}</span>${ikBen ? `<span>${afstand(p)}</span>` : ''}</span></span></button>${hartKnop(p)}</li>`;
+function tekenLijst(){
+  const lijst = zichtbaar();
+  const groepen = Object.entries(soorten).map(([id,x]) => [x.titel, lijst.filter(p => p.soort === id), id]).filter(g => g[1].length);
+  return (gedeeld.length ? `<div class="gedeeld"><p>Iemand deelde ${gedeeld.length} ${gedeeld.length===1?'plek':'plekken'} met jou.</p><div class="knoppen"><button class="knop" data-doe="bewaarGedeeld">Bewaar bij mijn favorieten</button><button class="knop licht" data-doe="toonAlles">Toon alles</button></div></div>` : '')
+  + (alleenFavs ? `<div class="gedeeld"><p>Mijn favorieten</p><div class="knoppen">${favs.length ? '<button class="knop" data-doe="deelFavs">Deel via WhatsApp</button>' : ''}<button class="knop licht" data-doe="toonAlles">Toon alle plekken</button></div></div>` : '')
+  + (inStad() && lijst.length ? '<p class="tipje">Het dichtste bij jou staat eerst.</p>' : '')
+  + (lijst.length ? groepen.map(([titel,ps,id]) => `<section><h2 class="kopje">${titel}<span>${id === 'zien' && gevonden.length ? `${ps.filter(p => gevonden.includes(p.id)).length} van ${ps.length} gevonden` : ''}</span></h2><ul class="lijst">${ps.map(rij).join('')}</ul></section>`).join('')
+    : `<p class="leeg">${alleenFavs && !favs.length ? 'Nog niets bewaard. Tik op een hartje om een plek te bewaren.' : 'Geen enkele plek heeft al deze labels samen.'}</p>${actief.size ? '<div class="leeg" style="padding-top:0"><button class="knop" data-doe="wisLabels">Wis de labels</button></div>' : ''}`);
+}
+function tekenDetail(p){
+  const foto = p.foto ? `<img alt="${p.voorbeeld ? 'Voorbeeld van het eten bij ' : ''}${p.naam}" src="${p.foto}" style="object-position:${p.uitsnede}" onerror="this.parentNode.querySelector('figcaption')?.remove();this.remove()">${p.voorbeeld ? '<figcaption>Voorbeeldfoto</figcaption>' : ''}` : '';
+  const altijd = uren(p) === 'Altijd';
+  const rest = zichtbaar(), n = rest.indexOf(p), buur = d => n < 0 || rest.length < 2 ? null : rest[(n + d + rest.length) % rest.length];
+  return `<nav class="balkje" aria-label="Navigatie"><button class="terug" data-doe="terug"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Terug</button><span id="balknaam" aria-hidden="true">${p.naam}</span>${hartKnop(p)}</nav>
+  <figure class="beeld">${prent(p)}${foto}${gevonden.includes(p.id) ? '<span class="stempel">Gevonden</span>' : ''}</figure>
+  <div class="info">
+    <h2>${p.naam}</h2><p class="kort">${p.kort}</p>
+    <div class="kern">
+      <div class="prijs"><span>Prijs</span><strong>${p.prijs}</strong><span>${p.per}</span></div>
+      <div class="open"><span>Open op zaterdag</span><strong>${uren(p)}</strong>${status(p) ? `<span class="status ${status(p)[0]}">${status(p)[1]}</span>` : `<span>${altijd ? 'dag en nacht te zien' : 'let op met Pasen'}</span>`}</div>
+      ${altijd || nuUur() === null ? '' : `<div class="lijn">${balk(p)}</div>`}
+    </div>
+    <div class="acties">${link(mapsRoute(p), ikBen ? `Route, ${afstand(p).replace(' stappen','')}` : 'Route')}${link(p.kijk[1],p.kijk[0],'licht')}</div>
+    <p class="labels">${p.labels.filter(l => l !== 'gratis' && l !== 'altijd').map(l => soorten[p.soort].labels[l]).join(' · ')}</p>
+    ${p.vind ? `<div class="vak geel"><h3>Zo vind je het</h3><p>${p.vind}</p><button class="knop vondst" data-vondst="${p.id}">${gevonden.includes(p.id) ? 'Toch nog niet gevonden' : 'Gevonden!'}</button></div>` : ''}
+    ${p.gerechten ? `<h3>Wat neem je?</h3><ul class="menu">${p.gerechten.map(([a,b,c]) => `<li><div><strong>${a}</strong><span>${b}</span></div>${c ? `<b>${c}</b>` : ''}</li>`).join('')}</ul>` : ''}
+    ${p.let && !p.vind ? `<div class="vak geel"><h3>Slim om te weten</h3><p>${p.let}</p></div>` : ''}
+    <h3>${p.echt ? 'Het verhaal' : 'Waarom hier?'}</h3><p>${p.waarom}</p>
+    ${p.echt ? `<div class="vak"><h3>Echt of legende?</h3><p>${p.echt}</p></div>` : ''}
+    ${p.let && p.vind ? `<h3>Slim om te weten</h3><p>${p.let}</p>` : ''}
+    <p class="adres">${p.adres}, Firenze<br><a href="${mapsZoek(p)}" target="_blank" rel="noopener">${altijd ? 'Open in Google Maps' : 'Actuele uren op Google Maps'}</a><br><button class="tekstknop" data-deel="${p.id}">Deel deze plek via WhatsApp</button></p>
+    <details><summary>${p.echt ? 'Bronnen' : 'Wie raadt dit aan?'} (${p.bronnen.length})</summary><ul class="bronnen">${p.bronnen.map(([n,u]) => `<li><a href="${u}" target="_blank" rel="noopener">${n}</a></li>`).join('')}</ul></details>
+    ${p.foto ? `<p class="krediet">Foto: <a href="${p.bron}" target="_blank" rel="noopener">${p.krediet}</a>, bijgesneden</p>` : ''}
+    ${buur(1) ? `<div class="buren"><button data-open="${buur(-1).id}"><span>Vorige</span><strong>${buur(-1).naam}</strong></button><button data-open="${buur(1).id}"><span>Volgende</span><strong>${buur(1).naam}</strong></button></div>` : ''}
+  </div>`;
+}
+function teken(){
+  const p = gekozen && vind(gekozen), ids = zichtbaar().map(x => x.id);
+  $('paneel').innerHTML = p ? tekenDetail(p) : tekenLijst();
+  $('app').classList.toggle('detail', !!p);
+  $('aantalFavs').textContent = favs.length;
+  $('toonFavs').setAttribute('aria-pressed', alleenFavs);
+  $('tabs').innerHTML = [['alles','Alles'], ...Object.entries(soorten).map(([id,x]) => [id,x.tab])].map(([id,n]) => `<button id="t-${id}" data-tab="${id}" aria-pressed="${tab === id}">${n}</button>`).join('');
+  const keuze = tab === 'alles' ? [] : Object.entries(soorten[tab].labels).filter(([l]) => plekken.some(x => x.soort === tab && x.labels.includes(l)));
+  $('filters').hidden = !keuze.length;
+  $('filters').innerHTML = keuze.map(([l,n]) => `<button id="f-${l}" data-filter="${l}" aria-pressed="${actief.has(l)}">${n}</button>`).join('');
+  pasHoogte(hoogte[p ? 'plek' : 'lijst']);
+  for (const [id,el] of Object.entries(spelden)) {
+    el.style.display = ids.includes(id) || id === gekozen ? '' : 'none';
+    el.classList.toggle('actief', id === gekozen);
+  }
+  spreid();
+}
+// De greep onthoudt apart hoe groot je de lijst en een plek wilt zien (in procent van het scherm).
+const hoogte = { lijst:45, plek:62 }, STANDEN = [22,45,62,100];
+function pasHoogte(h){
+  const app = $('app'), vol = (app.clientHeight - document.querySelector('header').offsetHeight - $('greep').offsetHeight) / app.clientHeight * 100;
+  app.style.setProperty('--h', Math.min(h, vol) + '%'); $('kaartvak').inert = h >= vol && innerWidth < 800;
+}
+{
+  const g = $('greep'), app = $('app'); let begin = null, sleep = false;
+  const soort = () => gekozen ? 'plek' : 'lijst';
+  const zet = h => { hoogte[soort()] = h; pasHoogte(h); };
+  g.onpointerdown = e => { begin = { y:e.clientY, h:hoogte[soort()] }; sleep = false; };
+  addEventListener('pointermove', e => {
+    if (!begin) return; const d = begin.y - e.clientY; if (Math.abs(d) > 6) sleep = true; if (!sleep) return;
+    app.classList.add('sleept'); zet(Math.min(100, Math.max(15, begin.h + d / app.clientHeight * 100)));
+  });
+  const wissel = () => zet(hoogte[soort()] >= 100 ? 45 : 100);
+  const los = e => {
+    if (!begin) return; begin = null; app.classList.remove('sleept');
+    if (sleep) zet(STANDEN.reduce((a,b) => Math.abs(b - hoogte[soort()]) < Math.abs(a - hoogte[soort()]) ? b : a));
+    else if (e.type === 'pointerup') wissel();
+  };
+  addEventListener('pointerup', los); addEventListener('pointercancel', los);
+  g.onmousedown = e => e.preventDefault(); // anders begint de browser tekst te selecteren
+  g.onclick = e => { if (e.detail === 0) wissel(); }; // toetsenbord en schermlezer; een tik zelf gaat via 'los'
+  g.onkeydown = e => { const r = { ArrowUp:1, ArrowDown:-1 }[e.key]; if (!r) return; e.preventDefault(); const i = STANDEN.indexOf(hoogte[soort()]); zet(STANDEN[Math.min(3, Math.max(0, i + r))]); };
+}
+// De naam verschijnt bovenaan zodra de grote titel uit beeld is.
+$('paneel').addEventListener('scroll', () => {
+  const t = document.querySelector('.info h2'); if (t) document.querySelector('.balkje').classList.toggle('toon', t.getBoundingClientRect().bottom < $('paneel').getBoundingClientRect().top + 56);
+}, { passive:true });
+// Zoom zo dat alle zichtbare spelden in beeld staan.
+function toonSpelden(rustig = true){
+  const ps = zichtbaar(); if (!kaart || !ps.length) return;
+  kaart.resize();
+  kaart.fitBounds(ps.reduce((b,p) => b.extend([p.lon,p.lat]), new maplibregl.LngLatBounds()), { padding:{top:75,bottom:45,left:55,right:55}, maxZoom:16, animate:rustig });
+}
+function toonPlek(id){
+  if (!gekozen) lijstStand = $('paneel').scrollTop;
+  gekozen = id; teken(); $('paneel').scrollTop = 0; $('paneel').focus({preventScroll:true});
+  const p = vind(id); setTimeout(() => { if (kaart && gekozen === id) { kaart.resize(); kaart.easeTo({center:[p.lon,p.lat], zoom:Math.max(kaart.getZoom(),15.5), offset:[0,20]}); } }, 260);
+}
+function toonLijst(){
+  gekozen = null; teken(); $('paneel').scrollTop = lijstStand;
+  setTimeout(() => { if (!gekozen) toonSpelden(); }, 260);
+}
+// Elke plek krijgt een eigen adres. Zo werkt ook de terugknop van je gsm, en kun je een plek doorsturen.
+function open(id){
+  if (id === gekozen) return;
+  if (gekozen) history.replaceState(history.state,'','#plek-'+id); else history.pushState({binnen:true},'','#plek-'+id);
+  toonPlek(id);
+}
+const basis = () => location.href.split('#')[0];
+function terug(){
+  if (history.state?.binnen) return history.back();
+  history.replaceState(null,'',basis()); toonLijst();
+}
+addEventListener('popstate', () => {
+  const id = leesPlek(); if (id) return toonPlek(id);
+  gedeeld = leesLijst(); toonLijst();
+});
+function naarBoven(){ gekozen = null; lijstStand = 0; teken(); $('paneel').scrollTop = 0; toonSpelden(); }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-open],[data-fav],[data-filter],[data-tab],[data-doe],[data-vondst],[data-deel]'); if (!b) return;
+  const d = b.dataset;
+  if (d.vondst) wisselVondst(d.vondst);
+  else if (d.deel) deel([d.deel], true);
+  else if (d.doe === 'deelFavs') deel(favs);
+  else if (d.fav) { wisselFav(d.fav); document.querySelector(`#paneel [data-fav="${d.fav}"]`)?.focus({preventScroll:true}); }
+  else if (d.open) open(d.open);
+  else if (d.tab) { tab = d.tab; actief.clear(); naarBoven(); $('filters').scrollLeft = 0; $('t-'+tab).focus({preventScroll:true}); }
+  else if (d.filter) { const x = $('filters').scrollLeft; actief.has(d.filter) ? actief.delete(d.filter) : actief.add(d.filter); naarBoven(); $('filters').scrollLeft = x; $('f-'+d.filter).focus({preventScroll:true}); }
+  else if (d.doe === 'terug') terug();
+  else if (d.doe === 'bewaarGedeeld') { favs = [...new Set([...favs, ...gedeeld])]; bewaar(); toonAlles(); alleenFavs = true; naarBoven(); }
+  else if (d.doe === 'toonAlles') toonAlles();
+  else if (d.doe === 'wisLabels') { actief.clear(); naarBoven(); }
+});
+function toonAlles(){ gedeeld = []; alleenFavs = false; tab = 'alles'; actief.clear(); history.replaceState(null,'',basis()); naarBoven(); }
+$('toonFavs').onclick = () => {
+  alleenFavs = !alleenFavs; tab = 'alles'; actief.clear();
+  if (gekozen) history.replaceState(null,'',basis());
+  naarBoven();
+};
+addEventListener('keydown', e => { if (e.key === 'Escape' && gekozen) terug(); });
+
+/* =====================================================================
+   5. DE KAART: echte OpenStreetMap-data in onze eigen posterkleuren
+   ===================================================================== */
+const breed = (a,b,c) => ['interpolate',['exponential',1.5],['zoom'],12,a,15,b,18,c];
+const weg = (id,klassen,kleur,br,extra={}) => ({ id, type:'line', source:'osm', 'source-layer':'transportation',
+  filter:['in',['get','class'],['literal',klassen]], layout:{'line-cap':'round','line-join':'round'}, paint:{'line-color':kleur,'line-width':br,...extra} });
+const GROOT = ['motorway','trunk','primary','secondary','tertiary'], KLEIN = ['minor','service','pedestrian','street'];
+const stijl = {
+  version:8, glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  sources:{ osm:{ type:'vector', url:'https://tiles.openfreemap.org/planet' } },
+  layers:[
+    { id:'grond', type:'background', paint:{'background-color':'#f8e7c6'} },
+    { id:'groen', type:'fill', source:'osm', 'source-layer':'landcover', filter:['in',['get','class'],['literal',['grass','wood','farmland']]], paint:{'fill-color':['match',['get','class'],'wood','#8fae78','#b9c78b']} },
+    { id:'park', type:'fill', source:'osm', 'source-layer':'park', paint:{'fill-color':'#a9bf80','fill-opacity':.7} },
+    { id:'tuin', type:'fill', source:'osm', 'source-layer':'landuse', filter:['in',['get','class'],['literal',['cemetery','pitch','garden']]], paint:{'fill-color':'#b9c78b'} },
+    { id:'water', type:'fill', source:'osm', 'source-layer':'water', paint:{'fill-color':'#4fa3a1','fill-outline-color':'#277f82'} },
+    weg('klein-rand',KLEIN,'#e3c795',breed(.8,5,26)),
+    weg('groot-rand',GROOT,'#d9a860',breed(2.5,10,36)),
+    weg('paadjes',['path'],'#d9b57c',breed(.3,1.3,5),{'line-dasharray':[2,1.5]}),
+    weg('klein',KLEIN,'#fff7e6',breed(.4,3.6,22)),
+    weg('groot',GROOT,'#f7cf7d',breed(1.6,7.5,31)),
+    weg('spoor',['rail'],'#a58672',breed(.6,1.6,4),{'line-dasharray':[3,2]}),
+    { id:'huis-schaduw', type:'fill', source:'osm', 'source-layer':'building', minzoom:14, paint:{'fill-color':'#9c4a30','fill-translate':[1.6,2],'fill-opacity':.55} },
+    { id:'huizen', type:'fill', source:'osm', 'source-layer':'building', minzoom:13, paint:{'fill-color':'#e59a72','fill-outline-color':'#c36f4b'} },
+    { id:'waternaam', type:'symbol', source:'osm', 'source-layer':'waterway', filter:['==',['get','class'],'river'], layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Noto Sans Italic'],'text-size':16,'text-letter-spacing':.25}, paint:{'text-color':'#fff7e6'} },
+    { id:'straatnaam', type:'symbol', source:'osm', 'source-layer':'transportation_name', minzoom:15, filter:['!=',['get','class'],'path'], layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Noto Sans Regular'],'text-size':['interpolate',['linear'],['zoom'],15,11,18,15]}, paint:{'text-color':'#5b3230','text-halo-color':'#fff7e6','text-halo-width':1.5} },
+    { id:'wijknaam', type:'symbol', source:'osm', 'source-layer':'place', maxzoom:15.5, filter:['in',['get','class'],['literal',['suburb','quarter','neighbourhood']]], layout:{'text-field':['get','name'],'text-font':['Noto Sans Bold'],'text-size':13,'text-max-width':7}, paint:{'text-color':'#8f2c17','text-halo-color':'#fff7e6','text-halo-width':1.6} },
+  ],
+};
+const spelden = {}, merken = {};
+let kaart = null, ikSpeld = null;
+try {
+  kaart = new maplibregl.Map({ container:'kaart', style:stijl, center:[11.2560,43.7698], zoom:13.8, minZoom:12, maxZoom:18.5,
+    maxBounds:[[11.15,43.72],[11.36,43.83]], dragRotate:false, pitchWithRotate:false, attributionControl:{compact:true,customAttribution:'<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> Data van <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'} });
+  kaart.touchZoomRotate.disableRotation();
+  kaart.on('click', e => { if (gekozen && !e.originalEvent.target.closest('.speld')) terug(); }); // tik op de kaart = terug naar de lijst
+  let gemeld = false;
+  kaart.on('error', () => { if (!gemeld) { gemeld = true; meld('De kaart laadt niet goed. Controleer je internet. De lijst werkt wel.'); } });
+  for (const p of plekken) {
+    const el = document.createElement('button');
+    el.className = 'speld'; el.dataset.open = p.id; el.setAttribute('aria-label', p.naam);
+    el.innerHTML = prent(p) + `<b>${p.naam}</b>`;
+    merken[p.id] = new maplibregl.Marker({ element:el, anchor:'bottom' }).setLngLat([p.lon,p.lat]).addTo(kaart);
+    spelden[p.id] = el;
+  }
+  if (innerWidth < 800) setTimeout(() => { const c = document.querySelector('.maplibregl-ctrl-attrib'); c?.classList.remove('maplibregl-compact-show'); c?.removeAttribute('open'); }, 6000);
+  kaart.on('zoom', spreid); kaart.on('moveend', spreid);
+} catch (fout) { console.error(fout); meld('De kaart kan hier niet laden. De lijst werkt wel.'); }
+
+// Liggen spelden te dicht bij elkaar om apart aan te tikken? Dan schuiven ze een beetje op.
+function spreid(){
+  if (!kaart) return;
+  const maat = innerWidth < 800 ? 46 : 56;
+  const ps = plekken.filter(p => spelden[p.id].style.display !== 'none').map(p => { const q = kaart.project([p.lon,p.lat]); return { id:p.id, x0:q.x, y0:q.y, x:q.x, y:q.y }; });
+  for (let k = 0; k < 40; k++) for (let i = 0; i < ps.length; i++) for (let j = i+1; j < ps.length; j++) {
+    const a = ps[i], b = ps[j]; let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx,dy);
+    if (d >= maat) continue; if (d < .1) { dx = 1; dy = 0; d = 1; }
+    const duw = (maat - d) / 2 / d; a.x -= dx*duw; a.y -= dy*duw; b.x += dx*duw; b.y += dy*duw;
+  }
+  for (const q of ps) merken[q.id].setOffset([Math.max(-60,Math.min(60,q.x-q.x0)), Math.max(-60,Math.min(60,q.y-q.y0))]);
+}
+
+// Je locatie wordt alleen op je eigen toestel gebruikt en nergens bewaard.
+$('locatie').onclick = async () => {
+  if (!navigator.geolocation) return meld('Dit toestel deelt geen locatie.');
+  let mag = false; try { mag = (await navigator.permissions.query({name:'geolocation'})).state === 'granted'; } catch {}
+  if (mag) return zoekMij();
+  meld('We tonen waar je bent en wat dichtbij is. Je locatie blijft op dit toestel.', [['Niet nu'], ['Ga verder', zoekMij]], true);
+};
+function zoekMij(){
+  meld('Even zoeken...', [], true);
+  navigator.geolocation.getCurrentPosition(({coords}) => {
+    $('melding').hidden = true;
+    hertekend(() => { ikBen = { lat:coords.latitude, lon:coords.longitude }; });
+    if (!inStad()) { hertekend(() => { ikBen = null; }); return meld('Je bent nu niet in Firenze. Ter plaatse zie je hier waar je bent.'); }
+    if (!kaart) return;
+    ikSpeld ??= new maplibregl.Marker({ element:Object.assign(document.createElement('div'),{className:'ik'}) });
+    ikSpeld.setLngLat([ikBen.lon,ikBen.lat]).addTo(kaart); kaart.easeTo({center:[ikBen.lon,ikBen.lat],zoom:15.5});
+  }, () => meld('Geen locatie gekregen. Sta locatie toe in je browser en probeer opnieuw.'), { enableHighAccuracy:true, timeout:10000 });
+}
+// Kom je terug in de app, dan kloppen 'Nu open' en 'Sluit om' meteen weer.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && nuUur() !== null) hertekend(() => {}); });
+teken();
+toonSpelden(false);
+if (leesPlek()) toonPlek(leesPlek()); // iemand stuurde je een link naar een plek
+}
+</script>
+</body>
+</html>
