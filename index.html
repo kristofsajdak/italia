@@ -1437,7 +1437,7 @@ function kiesStad(id){ if (id !== stad) { zetStad(id); toonAlles(); } }
 
 /* =====================================================================
    5. DE KAART: echte OpenStreetMap-data in onze eigen posterkleuren.
-   De huizen zijn bewust bleek: zo trekken de spelden de aandacht, niet de kaart.
+   De warme oranje huizen horen bij de affichestijl; de spelden vallen op door hun dikke donkere rand.
    ===================================================================== */
 const breed = (a,b,c) => ['interpolate',['exponential',1.5],['zoom'],12,a,15,b,18,c];
 const weg = (id,klassen,kleur,br,extra={}) => ({ id, type:'line', source:'osm', 'source-layer':'transportation',
@@ -1456,10 +1456,10 @@ const stijl = {
     weg('groot-rand',GROOT,'#d9a860',breed(2.5,10,36)),
     weg('paadjes',['path'],'#d9b57c',breed(.3,1.3,5),{'line-dasharray':[2,1.5]}),
     weg('klein',KLEIN,'#fff7e6',breed(.4,3.6,22)),
-    weg('groot',GROOT,'#f8dc9c',breed(1.6,7.5,31)),
+    weg('groot',GROOT,'#f7cf7d',breed(1.6,7.5,31)),
     weg('spoor',['rail'],'#a58672',breed(.6,1.6,4),{'line-dasharray':[3,2]}),
-    { id:'huis-schaduw', type:'fill', source:'osm', 'source-layer':'building', minzoom:14, paint:{'fill-color':'#9c4a30','fill-translate':[1.6,2],'fill-opacity':.3} },
-    { id:'huizen', type:'fill', source:'osm', 'source-layer':'building', minzoom:13, paint:{'fill-color':'#ecc4a2','fill-outline-color':'#cf9a74'} },
+    { id:'huis-schaduw', type:'fill', source:'osm', 'source-layer':'building', minzoom:14, paint:{'fill-color':'#9c4a30','fill-translate':[1.6,2],'fill-opacity':.55} },
+    { id:'huizen', type:'fill', source:'osm', 'source-layer':'building', minzoom:13, paint:{'fill-color':'#e59a72','fill-outline-color':'#c36f4b'} },
     { id:'waternaam', type:'symbol', source:'osm', 'source-layer':'waterway', filter:['==',['get','class'],'river'], layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Noto Sans Italic'],'text-size':16,'text-letter-spacing':.25}, paint:{'text-color':'#fff7e6'} },
     { id:'straatnaam', type:'symbol', source:'osm', 'source-layer':'transportation_name', minzoom:15, filter:['!=',['get','class'],'path'], layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Noto Sans Regular'],'text-size':['interpolate',['linear'],['zoom'],15,11,18,15]}, paint:{'text-color':'#5b3230','text-halo-color':'#fff7e6','text-halo-width':1.5} },
     { id:'wijknaam', type:'symbol', source:'osm', 'source-layer':'place', maxzoom:15.5, filter:['in',['get','class'],['literal',['suburb','quarter','neighbourhood']]], layout:{'text-field':['get','name'],'text-font':['Noto Sans Bold'],'text-size':13,'text-max-width':7}, paint:{'text-color':'#8f2c17','text-halo-color':'#fff7e6','text-halo-width':1.6} },
